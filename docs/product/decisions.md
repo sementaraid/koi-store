@@ -81,6 +81,7 @@ The product-owner agent drafts entries. The owner approves them.
 | D-071 | 2026-11-25 | Koi fields return: variety, size (cm), age, sex, certificate, pond origin, breeder notes and a YouTube video link, with `/lelang` filters and a photo + video gallery; US-105 unparked | In force (owner answers relayed 2026-11-25; wording pending owner sign-off); field shapes open (`mvp-Q73`) |
 | D-072 | 2026-11-25 | Each won-lot step stores and shows its date: paid, shipped, delivered | In force (owner answers relayed 2026-11-25; wording pending owner sign-off) |
 | D-073 | 2026-11-25 | Brand is "Koi Auction House" everywhere; the top-up page says the check takes "biasanya kurang dari 60 menit" (answers `mvp-Q60`, `mvp-Q61`) | In force (owner answers relayed 2026-11-25; wording pending owner sign-off) |
+| D-082 | 2026-11-30 | `apps/storefront-nuxt` (Nuxt + Capacitor boilerplate) uses `@sementaraid/vue`; D-005 still governs the React Koi apps | In force |
 
 ---
 
@@ -1113,3 +1114,14 @@ D-071's fields.
 - **Video:** one YouTube link (D-071, allow-list in US-105 AC2).
 **Reason:** owner chose the recommended option 2026-11-25.
 **Source:** Owner, answer to `mvp-Q73` (2026-11-25), option (a).
+
+### D-082: The Nuxt storefront uses `@sementaraid/vue`
+**Status: In force (2026-11-30).**
+**Decision:** `apps/storefront-nuxt`, a Nuxt 4 + Capacitor boilerplate that
+builds an SSR web app and a static mobile app, uses the `@sementaraid/vue`
+design system. `@koi/ui` is React-only, so it can't serve a Vue app. D-005
+still governs `apps/storefront-koi` and `apps/admin-koi`. Not a decision to
+replace the Next storefront; that and the phone-app open questions in
+`docs/releases/README.md` remain open.
+**Reason:** prove the design system installs and builds for web and mobile.
+**Source:** Owner, in session (2026-11-30).

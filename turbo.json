@@ -15,7 +15,7 @@
         "MEDUSA_BACKEND_URL",
         "NEXT_PUBLIC_*"
       ],
-      "outputs": [".next/**", "!.next/cache/**", ".medusa/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", ".medusa/**", ".output/**", "dist/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]

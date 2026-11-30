@@ -79,6 +79,7 @@ Full text and reasons: `docs/product/decisions.md`.
 | `packages/ui` | Shared design system (`@koi/ui`) | — | `packages/ui/CLAUDE.md` |
 | `apps/storefront-koi` | Customer site plus the Farmer area. Next.js 15, React 19 | 3001 | `apps/storefront-koi/CLAUDE.md` |
 | `apps/admin-koi` | Admin app. Next.js 15, React 19 | 3002 | `apps/admin-koi/CLAUDE.md` |
+| `apps/storefront-nuxt` | Nuxt 4 + Capacitor boilerplate: SSR web and static mobile builds (D-082) | 3003 | `apps/storefront-nuxt/CLAUDE.md` |
 | `apps/admin` | Mercur's admin at `:9000/dashboard`. Developer emergencies only (D-002) | 7000 | `apps/admin/CLAUDE.md` |
 | `apps/vendor` | Mercur's seller panel at `:9000/seller`. Not used (D-004) | 7001 | `apps/vendor/CLAUDE.md` |
 | `apps/storefront` | Mercur's stock B2C storefront. Reference only (D-004) | 3000 | none |
