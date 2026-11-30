@@ -68,10 +68,10 @@ services:
       PORT: "9000"
       DATABASE_URL: ${DATABASE_URL:?set in .env.prod}
       FILE_BACKEND_URL: https://api.koi.sunar.dev/static
-      STORE_CORS: https://koi.sunar.dev
+      STORE_CORS: https://koi.sunar.dev,https://localhost
       ADMIN_CORS: https://koi-backoffice.sunar.dev
-      VENDOR_CORS: https://koi.sunar.dev
-      AUTH_CORS: https://koi.sunar.dev,https://koi-backoffice.sunar.dev
+      VENDOR_CORS: https://koi.sunar.dev,https://localhost
+      AUTH_CORS: https://koi.sunar.dev,https://koi-backoffice.sunar.dev,https://localhost
       # Must match the key the seed used.
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set in .env.prod}
       JWT_SECRET: ${JWT_SECRET:?set in .env.prod}
