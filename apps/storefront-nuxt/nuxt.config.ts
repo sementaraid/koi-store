@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
@@ -6,6 +7,28 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
+
+  alias: {
+    '@acme/api/_generated': fileURLToPath(
+      new URL('../../packages/api/.mercur/routes.d.ts', import.meta.url),
+    ),
+  },
+
+  typescript: {
+    tsConfig: {
+      compilerOptions: {
+        noUncheckedIndexedAccess: false,
+        verbatimModuleSyntax: false,
+      },
+    },
+  },
+
+  runtimeConfig: {
+    public: {
+      medusaBackendUrl: process.env.MEDUSA_BACKEND_URL || 'http://localhost:9000',
+      medusaPublishableKey: process.env.MEDUSA_PUBLISHABLE_KEY || 'test_123',
+    },
+  },
 
   app: {
     head: {

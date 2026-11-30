@@ -1,2 +1,38 @@
 @import "tailwindcss";
 @import "@sementaraid/vue/styles.css";
+
+:root {
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --ring: #4338ca;
+  --foreground: #1f2937;
+  --brand-soft: #eef2ff;
+  --live: #dc2626;
+  --live-soft: #fef2f2;
+  --surface-soft: #f7f7f9;
+  --subtle-foreground: #4b5563;
+  --rating: #f59e0b;
+  --success: #059669;
+  --success-soft: #d1fae5;
+  --pond: #1d6fd6;
+}
+
+@theme inline {
+  --color-brand-soft: var(--brand-soft);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-surface-soft: var(--surface-soft);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-rating: var(--rating);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-pond: var(--pond);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
