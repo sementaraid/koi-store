@@ -14,6 +14,9 @@ const ICONS: Record<TabIcon, Component> = {
   chat: IconsChat,
   user: IconsUser,
 }
+
+const route = useRoute()
+const isActive = (to: string) => (to === '/' ? route.path === to : route.path === to || route.path.startsWith(`${to}/`))
 </script>
 
 <template>
@@ -25,8 +28,9 @@ const ICONS: Record<TabIcon, Component> = {
       v-for="item in TAB_NAV"
       :key="item.to"
       :to="item.to"
-      class="relative flex flex-col items-center gap-[3px] text-[10.5px] font-medium text-muted-foreground"
-      exact-active-class="font-bold text-primary"
+      class="relative flex flex-col items-center gap-[3px] text-[10.5px]"
+      :class="isActive(item.to) ? 'font-bold text-primary' : 'font-medium text-muted-foreground'"
+      :aria-current="isActive(item.to) ? 'page' : undefined"
     >
       <component :is="ICONS[item.icon]" class="size-[22px]" />
       {{ item.label }}

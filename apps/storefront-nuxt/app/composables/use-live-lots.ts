@@ -3,7 +3,7 @@ import { isOpenLot, type StoreLot } from '~/utils/lots'
 
 const PAGE_LIMIT = 100
 
-export const useLiveLots = () => {
+export const useLiveLots = ({ immediate = true }: { immediate?: boolean } = {}) => {
   const sdk = useSdk()
 
   return useLazyAsyncData('auction-live-lots', async () => {
@@ -22,5 +22,5 @@ export const useLiveLots = () => {
 
     const now = Date.now()
     return lots.filter((lot) => isOpenLot(lot, now)).map(toAuctionLot)
-  })
+  }, { immediate })
 }

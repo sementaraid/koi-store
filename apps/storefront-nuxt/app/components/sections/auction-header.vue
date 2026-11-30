@@ -2,7 +2,7 @@
 import { Skeleton } from '@sementaraid/vue/skeleton'
 import type { LiveSummary } from '~/utils/auction'
 
-const props = defineProps<{ summary: LiveSummary | null; loading: boolean; failed: boolean }>()
+const props = defineProps<{ summary: LiveSummary | null; loading: boolean; failed: boolean; query: string }>()
 
 const closing = computed(() => {
   const summary = props.summary
@@ -31,10 +31,18 @@ const closing = computed(() => {
         <IconsPulse />
         Live
       </span>
+      <Skeleton v-else-if="loading" class="mt-0.5 inline-block h-[23px] w-[53px] rounded-full align-top md:mt-0 md:h-[27px] md:w-[61px]" />
       <h1 class="mt-2 text-2xl font-extrabold tracking-[-0.03em] md:mt-0 md:text-[30px]">Lelang</h1>
     </div>
 
-    <Skeleton v-if="loading" class="mt-1.5 h-4 w-64" />
+    <p v-if="query" class="mt-0.5 text-[13px] text-subtle-foreground md:text-[14.5px]">
+      Hasil untuk <b class="font-semibold text-foreground">“{{ query }}”</b> ·
+      <NuxtLink :to="ROUTES.auctions" class="font-semibold text-primary hover:underline">Hapus</NuxtLink>
+    </p>
+
+    <p v-if="loading" class="mt-0.5 flex h-5 items-center md:h-[22px]">
+      <Skeleton class="h-3.5 w-64 md:h-4 md:w-96" />
+    </p>
     <p v-else-if="failed" class="mt-0.5 text-[13px] text-subtle-foreground md:text-[14.5px]">
       Ringkasan lelang belum bisa dimuat.
     </p>

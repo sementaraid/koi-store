@@ -13,6 +13,8 @@ const TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digi
 const HOUR = 60
 const DAY_MINUTES = 24 * HOUR
 
+const cleanSpaces = (value: string) => value.replace(/[\u00a0\u202f]/g, ' ')
+
 export const formatPrice = (value: number) => RUPIAH.format(value)
 
 export const formatRating = (value: number) =>
@@ -26,11 +28,11 @@ export const formatRemaining = (minutes: number) => {
 
 export const endsWithinADay = (minutes: number) => minutes < DAY_MINUTES
 
-export const formatMonth = (iso: string) => MONTH.format(new Date(iso))
+export const formatMonth = (iso: string) => cleanSpaces(MONTH.format(new Date(iso)))
 
-export const formatDay = (iso: string) => DAY.format(new Date(iso))
+export const formatDay = (iso: string) => cleanSpaces(DAY.format(new Date(iso)))
 
-export const formatTime = (iso: string) => `${TIME.format(new Date(iso))} WIB`
+export const formatTime = (iso: string) => `${cleanSpaces(TIME.format(new Date(iso)))} WIB`
 
 const DATE = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', ...JAKARTA })
 const DATE_NO_YEAR = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', ...JAKARTA })
@@ -84,7 +86,12 @@ const DATE_TIME = new Intl.DateTimeFormat('id-ID', {
   ...JAKARTA,
 })
 
-export const formatDateTime = (iso: string) => DATE_TIME.format(new Date(iso))
+export const formatDateTime = (iso: string) => cleanSpaces(DATE_TIME.format(new Date(iso)))
+
+export const formatDateTimeShort = (iso: string) => {
+  const date = new Date(iso)
+  return `${cleanSpaces(DATE_NO_YEAR.format(date))}, ${cleanSpaces(TIME.format(date))} WIB`
+}
 
 export const formatAgo = (iso: string, now: number) => {
   const minutes = Math.floor(Math.max(0, now - Date.parse(iso)) / 60_000)

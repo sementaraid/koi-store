@@ -10,7 +10,7 @@ const route = useRoute()
 const token = useCustomerToken()
 const { register } = useAuth()
 
-const target = computed(() => safeRedirect(route.query.redirect))
+const target = computed(() => safeRedirect(route.query.redirect, ROUTES.account))
 const context = useAuthLot(target)
 
 if (token.value) await navigateTo(target.value, { replace: true })
@@ -103,11 +103,11 @@ const submit = async () => {
       />
 
       <div>
-        <label class="flex items-start gap-2.5 text-[13.5px] text-subtle-foreground">
+        <label class="flex items-start gap-2.5 text-[13px] text-subtle-foreground">
           <Checkbox
             id="register-terms"
             :model-value="terms"
-            class="mt-0.5 size-5 rounded-md"
+            class="mt-0.5 size-5 rounded-[6px]"
             :aria-invalid="termsError ? true : undefined"
             @update:model-value="terms = $event === true"
           />
@@ -124,12 +124,12 @@ const submit = async () => {
         {{ failure }}
       </p>
 
-      <Button type="submit" class="h-[50px] w-full rounded-full text-[15px] font-bold" :disabled="submitting">
+      <Button type="submit" class="h-[46px] w-full rounded-full text-sm font-semibold md:h-10" :disabled="submitting">
         {{ submitting ? 'Memproses…' : 'Daftar' }}
       </Button>
     </form>
 
-    <p class="mt-5 text-center text-sm text-subtle-foreground">
+    <p class="mt-5 text-center text-[13.5px] text-subtle-foreground">
       Sudah punya akun?
       <NuxtLink
         :to="{ path: ROUTES.login, query: route.query.redirect ? { redirect: target } : {} }"

@@ -3,6 +3,7 @@ useSeoMeta({ title: `Lelang · ${SITE_NAME}` })
 
 const route = useRoute()
 const tab = computed(() => toAuctionTab(route.query.status))
+const query = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
 const now = useNow()
 
 const live = useLiveLots()
@@ -21,6 +22,7 @@ const summary = computed(() => summarizeLive(live.data.value ?? []))
       :summary
       :loading="liveLoading"
       :failed="live.status.value === 'error'"
+      :query
     />
 
     <MoleculesAuctionTabs
@@ -28,6 +30,7 @@ const summary = computed(() => summarizeLive(live.data.value ?? []))
       :live-count="live.data.value?.length ?? null"
       :upcoming-count="upcoming.data.value?.length ?? null"
       :results-count="results.data.value?.count ?? null"
+      :loading="liveLoading || pending(upcoming.status.value) || pending(results.status.value)"
     />
 
     <SectionsAuctionLive
@@ -36,6 +39,7 @@ const summary = computed(() => summarizeLive(live.data.value ?? []))
       :loading="liveLoading"
       :failed="live.status.value === 'error'"
       :now
+      :initial-query="query"
       @retry="live.refresh()"
     />
 

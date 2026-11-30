@@ -106,6 +106,17 @@ export const safeRedirect = (value: unknown, home: string = ROUTES.home) => {
   return path
 }
 
+export const tokenActorId = (token: string) => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as {
+      actor_id?: string
+    }
+    return payload.actor_id || null
+  } catch {
+    return null
+  }
+}
+
 export const tokenMaxAge = (token: string) => {
   try {
     const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number }

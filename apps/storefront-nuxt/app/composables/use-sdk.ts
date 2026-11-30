@@ -3,9 +3,10 @@ import type { Routes } from '@acme/api/_generated'
 
 export const useCustomerToken = () => useCookie<string | null>('_medusa_jwt', { default: () => null })
 
-export const useSdk = (): InferClient<Routes> => {
+export const useMemberToken = () => useCookie<string | null>('_medusa_member_jwt', { default: () => null })
+
+const createStoreClient = (token: { value: string | null }): InferClient<Routes> => {
   const { medusaBackendUrl, medusaPublishableKey } = useRuntimeConfig().public
-  const token = useCustomerToken()
 
   return createClient({
     baseUrl: medusaBackendUrl,
@@ -16,3 +17,7 @@ export const useSdk = (): InferClient<Routes> => {
       token.value ? { authorization: `Bearer ${token.value}` } : {},
   })
 }
+
+export const useSdk = (): InferClient<Routes> => createStoreClient(useCustomerToken())
+
+export const useVendorSdk = (): InferClient<Routes> => createStoreClient(useMemberToken())

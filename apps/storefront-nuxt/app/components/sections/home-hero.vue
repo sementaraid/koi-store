@@ -24,7 +24,7 @@
       />
     </p>
 
-    <MoleculesSearchBar class="mt-5 md:mx-auto md:mt-[30px]" />
+    <MoleculesSearchBar suggest class="mt-5 md:mx-auto md:mt-[30px] md:w-[680px]" />
 
     <ul
       class="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:mt-[22px] md:flex-wrap md:justify-center md:gap-2.5 md:overflow-visible md:px-0"
@@ -33,11 +33,11 @@
         <MoleculesVarietyChip
           :name="variety.name"
           :swatch="variety.swatch"
-          :to="catalogHref({ variety: variety.name })"
+          :to="lotSearchHref(variety.name)"
         />
       </li>
       <li>
-        <MoleculesVarietyChip name="Semua varietas" :to="catalogHref()" />
+        <MoleculesVarietyChip name="Semua varietas" :to="ROUTES.auctions" />
       </li>
     </ul>
 

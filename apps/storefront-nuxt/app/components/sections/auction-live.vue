@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@sementaraid/vue/button'
+import { Skeleton } from '@sementaraid/vue/skeleton'
 import {
   Sheet,
   SheetContent,
@@ -16,13 +17,14 @@ const props = defineProps<{
   loading: boolean
   failed: boolean
   now: number
+  initialQuery?: string
 }>()
 defineEmits<{ retry: [] }>()
 
 const PAGE_SIZE = 12
 const SKELETON_COUNT = 6
 
-const filters = ref<LotFilterState>(emptyFilters())
+const filters = ref<LotFilterState>(emptyFilters(props.initialQuery))
 const sort = ref<LotSortId>('ending')
 const view = ref<'grid' | 'list'>('grid')
 const visible = ref(PAGE_SIZE)
@@ -40,22 +42,43 @@ const sortLabel = computed(
   () => LOT_SORT_OPTIONS.find((option) => option.id === sort.value)?.label ?? '',
 )
 
-watch([filters, sort], () => {
-  visible.value = PAGE_SIZE
-})
+watch(
+  [filters, sort],
+  () => {
+    visible.value = PAGE_SIZE
+  },
+  { deep: true },
+)
+
+watch(
+  () => props.initialQuery,
+  (value) => {
+    filters.value = { ...filters.value, query: value ?? '' }
+  },
+)
+
+const route = useRoute()
+
+const dropQuery = () => {
+  if (route.query.q) navigateTo({ query: { ...route.query, q: undefined } }, { replace: true })
+}
 
 const remove = (id: string) => {
   filters.value = removeChip(filters.value, id)
+  if (id === 'query') dropQuery()
 }
 
 const clear = () => {
   filters.value = emptyFilters()
+  dropQuery()
 }
 </script>
 
 <template>
   <div>
-    <MoleculesAuctionRuleNote v-if="ready" :minutes="allLots[0].extendMinutes" />
+
+    <MoleculesAuctionRuleNote v-if="ready" :minutes="allLots[0].extendMinutes" class="md:mt-0" />
+    <Skeleton v-else-if="loading" class="mt-3.5 h-[37px] rounded-[10px] md:mt-0 md:h-10 md:rounded-xl" />
 
     <div v-if="ready" class="mt-3.5 flex gap-2 md:hidden">
       <Sheet v-model:open="sheetOpen">
@@ -104,6 +127,10 @@ const clear = () => {
         </select>
       </label>
     </div>
+    <div v-else-if="loading" class="mt-3.5 flex gap-2 md:hidden">
+      <Skeleton class="h-10 flex-1 rounded-full" />
+      <Skeleton class="h-10 flex-1 rounded-full" />
+    </div>
 
     <div
       v-if="ready && chips.length"
@@ -123,6 +150,7 @@ const clear = () => {
 
     <div class="mt-4 md:mt-6 md:flex md:gap-9">
       <MoleculesLotFilterAside v-if="ready" v-model:state="filters" :facets />
+      <Skeleton v-else-if="loading" class="hidden w-[240px] shrink-0 rounded-2xl md:block" />
 
       <div class="min-w-0 flex-1">
         <MoleculesAuctionToolbar
@@ -135,8 +163,12 @@ const clear = () => {
           @remove="remove"
           @clear="clear"
         />
+        <Skeleton v-else-if="loading" class="mb-[18px] hidden h-8 w-72 md:block" />
         <p v-if="ready" class="mb-1 text-[13px] text-subtle-foreground md:hidden">
           <b class="text-foreground">{{ matches.length }} lot</b> cocok
+        </p>
+        <p v-else-if="loading" class="mb-1 flex h-5 items-center md:hidden">
+          <Skeleton class="h-3.5 w-28" />
         </p>
 
         <ul

@@ -3,6 +3,7 @@ import type { LoginInput, RegisterInput } from '~/utils/auth'
 type TokenResponse = { token: string }
 
 const TOKEN_COOKIE = '_medusa_jwt'
+const MEMBER_COOKIE = '_medusa_member_jwt'
 const SESSION_DAYS = 30
 
 export const useAuthLot = (redirect: Ref<string>) => {
@@ -34,7 +35,7 @@ export const useCustomer = () => {
     () =>
       token.value
         ? sdk.store.customers.me
-            .query({ fields: 'id,email,first_name,last_name,phone' } as never)
+            .query({ fields: 'id,email,first_name,last_name,phone,*addresses' } as never)
             .then((res) => res.customer)
             .catch(() => null)
         : Promise.resolve(null),
@@ -68,8 +69,36 @@ export const useAuth = () => {
       } as never) as unknown as Promise<TokenResponse>
     ).then((res) => res.token)
 
+  const saveMemberToken = (token: string | null, remember = true) =>
+    nuxtApp.runWithContext(() => {
+      const expires = token ? tokenMaxAge(token) : undefined
+      const cookie = useCookie<string | null>(MEMBER_COOKIE, {
+        maxAge: remember && expires !== undefined ? Math.min(expires, SESSION_DAYS * 86_400) : undefined,
+        sameSite: 'lax',
+        secure: !import.meta.dev,
+      })
+      cookie.value = token
+      refreshCookie(MEMBER_COOKIE)
+    })
+
+  const signInMember = (email: string, password: string) =>
+    (
+      sdk.auth.$actorType.$authProvider.mutate({
+        $actorType: 'member',
+        $authProvider: 'emailpass',
+        email,
+        password,
+      } as never) as unknown as Promise<TokenResponse>
+    ).then((res) => (tokenActorId(res.token) ? res.token : null))
+
   const login = async ({ email, password }: LoginInput, remember: boolean) => {
-    saveToken(await signIn(email.trim(), password), remember)
+    const mail = email.trim()
+    const [token, member] = await Promise.all([
+      signIn(mail, password),
+      signInMember(mail, password).catch(() => null),
+    ])
+    saveToken(token, remember)
+    saveMemberToken(member, remember)
   }
 
   const register = async (input: RegisterInput) => {
@@ -97,7 +126,9 @@ export const useAuth = () => {
 
   const logout = async () => {
     saveToken(null)
+    saveMemberToken(null)
     clearNuxtData('customer')
+    clearNuxtData('farm')
     await navigateTo(ROUTES.home)
   }
 

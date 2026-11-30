@@ -7,11 +7,24 @@ const id = String(route.params.id)
 const detail = useLotDetail(id)
 const live = useLiveLots()
 
-await detail.lot
-
-if (!detail.lot.data.value && !detail.lot.error.value) {
-  throw createError({ statusCode: 404, statusMessage: 'Lot tidak ditemukan', fatal: true })
+if (import.meta.server) {
+  await detail.lot
+  if (!detail.lot.data.value && !detail.lot.error.value) {
+    throw createError({ statusCode: 404, statusMessage: 'Lot tidak ditemukan', fatal: true })
+  }
 }
+
+watch(
+  () => detail.lot.status.value,
+  (status) => {
+    if (import.meta.client && status === 'success' && !detail.lot.data.value) {
+      showError({ statusCode: 404, statusMessage: 'Lot tidak ditemukan', fatal: true })
+    }
+  },
+  { immediate: true },
+)
+
+const lotPending = computed(() => detail.lot.status.value === 'idle' || detail.lot.status.value === 'pending')
 
 const lot = computed(() => detail.lot.data.value)
 const name = computed(() => {
@@ -50,8 +63,10 @@ useSeoMeta({ title: () => `${name.value || 'Lot'} · ${SITE_NAME}` })
 
 <template>
   <div :class="[CONTAINER, 'pb-28 md:pb-0']">
+    <MoleculesLotDetailSkeleton v-if="!lot && lotPending" />
+
     <MoleculesStatePanel
-      v-if="!lot"
+      v-else-if="!lot"
       error
       class="mt-6"
       message="Lot belum bisa dimuat. Periksa koneksi Anda lalu coba lagi."

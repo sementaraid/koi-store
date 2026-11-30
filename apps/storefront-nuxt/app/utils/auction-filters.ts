@@ -1,9 +1,11 @@
 import type { AuctionLot } from './auction'
 import { formatShortPrice, jakartaDay } from './format'
+import { matchesQuery } from './lot-search'
 
 export type PriceRange = [number, number]
 
 export type LotFilterState = {
+  query: string
   varieties: string[]
   breeders: string[]
   sizes: string[]
@@ -96,7 +98,8 @@ const VARIETY_SWATCHES: Record<string, string> = {
   Bekko: 'linear-gradient(135deg, #fff 50%, #111 50%)',
 }
 
-export const emptyFilters = (): LotFilterState => ({
+export const emptyFilters = (query = ''): LotFilterState => ({
+  query,
   varieties: [],
   breeders: [],
   sizes: [],
@@ -138,6 +141,7 @@ export const filterLots = (lots: AuctionLot[], state: LotFilterState, now: numbe
   const today = jakartaDay(now)
   return lots.filter(
     (lot) =>
+      matchesQuery(lot, state.query) &&
       (!state.varieties.length || (lot.variety !== null && state.varieties.includes(lot.variety))) &&
       (!state.breeders.length || (lot.sellerId !== null && state.breeders.includes(lot.sellerId))) &&
       matchesAny(lot, SIZE_BANDS, state.sizes) &&
@@ -159,6 +163,7 @@ export const sortLots = (lots: AuctionLot[], sort: LotSortId) => {
 const bandLabel = (bands: Band[], id: string) => bands.find((band) => band.id === id)?.label ?? id
 
 export const filterChips = (state: LotFilterState, facets: LotFacets): FilterChip[] => [
+  ...(state.query.trim() ? [{ id: 'query', label: `“${state.query.trim()}”` }] : []),
   ...state.varieties.map((value) => ({ id: `varieties:${value}`, label: value })),
   ...state.breeders.map((value) => ({
     id: `breeders:${value}`,
@@ -177,6 +182,7 @@ export const filterChips = (state: LotFilterState, facets: LotFacets): FilterChi
 
 export const removeChip = (state: LotFilterState, id: string): LotFilterState => {
   const [key, value] = id.split(':') as [keyof LotFilterState, string | undefined]
+  if (key === 'query') return { ...state, query: '' }
   if (key === 'price') return { ...state, price: null }
   if (key === 'endsToday' || key === 'noBids' || key === 'hasVideo') return { ...state, [key]: false }
   if (key === 'varieties' || key === 'breeders' || key === 'sizes' || key === 'ages') {

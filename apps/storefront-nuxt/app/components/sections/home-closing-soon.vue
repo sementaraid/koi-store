@@ -2,7 +2,7 @@
 import { Button } from '@sementaraid/vue/button'
 
 const MOBILE_LIMIT = 4
-const SKELETON_COUNT = 8
+const SKELETON_COUNT = 4
 
 const filter = ref('all')
 const sort = ref('ending')
@@ -28,7 +28,7 @@ const allLabel = computed(() =>
     />
 
     <div
-      v-if="status === 'success' && openLots.length"
+      v-if="loading || (status === 'success' && openLots.length)"
       class="no-scrollbar -mx-4 mb-3.5 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:mb-[18px] md:overflow-visible md:px-0"
     >
       <AtomsFilterChip
@@ -59,7 +59,7 @@ const allLabel = computed(() =>
       aria-label="Memuat lot"
       class="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4 md:gap-x-5 md:gap-y-7"
     >
-      <li v-for="n in SKELETON_COUNT" :key="n" :class="{ 'hidden md:block': n > MOBILE_LIMIT }">
+      <li v-for="n in SKELETON_COUNT" :key="n">
         <MoleculesLotCardSkeleton />
       </li>
     </ul>
@@ -106,7 +106,7 @@ const allLabel = computed(() =>
     </p>
 
     <Button
-      v-if="status === 'success' && openLots.length"
+      v-if="loading || (status === 'success' && openLots.length)"
       variant="outline"
       as-child
       class="mt-5 h-11 w-full rounded-full text-sm font-semibold md:hidden"

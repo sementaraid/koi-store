@@ -34,7 +34,7 @@ const score = computed(() => passwordScore(model.value))
           :class="index <= score ? (score >= 3 ? 'bg-success' : 'bg-rating') : 'bg-border'"
         />
       </div>
-      <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
         <span
           v-for="check in checks"
           :key="check.id"

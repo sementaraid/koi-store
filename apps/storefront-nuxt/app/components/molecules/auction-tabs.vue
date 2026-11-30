@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '@sementaraid/vue/skeleton'
 import { AUCTION_TABS, type AuctionTab } from '~/utils/auction'
 
 const props = defineProps<{
@@ -6,6 +7,7 @@ const props = defineProps<{
   liveCount: number | null
   upcomingCount: number | null
   resultsCount: number | null
+  loading?: boolean
 }>()
 
 const items = computed(() =>
@@ -41,6 +43,7 @@ const countLabel = (count: number | null) =>
       >
         {{ countLabel(item.count) }}<span class="hidden md:inline">{{ item.unit }}</span>
       </span>
+      <Skeleton v-else-if="loading && item.count === null && !item.unit" class="h-4 w-5 rounded-full" />
     </NuxtLink>
     <NuxtLink :to="ROUTES.login" class="shrink-0 pb-2.5 transition-colors hover:text-foreground md:pb-3">
       Bid saya

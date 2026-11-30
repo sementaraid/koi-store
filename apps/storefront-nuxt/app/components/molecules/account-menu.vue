@@ -37,6 +37,7 @@ const initials = computed(
         <p class="truncate text-xs font-normal text-muted-foreground">{{ email }}</p>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
+      <DropdownMenuItem @select="navigateTo(ROUTES.account)">Ringkasan</DropdownMenuItem>
       <DropdownMenuItem @select="logout">Keluar</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>

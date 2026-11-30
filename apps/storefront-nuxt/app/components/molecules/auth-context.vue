@@ -6,7 +6,7 @@ defineProps<{
 </script>
 
 <template>
-  <div v-if="lot" class="mt-4 flex items-center gap-3 rounded-[14px] bg-surface-soft px-3 py-2.5 text-[13.5px] text-subtle-foreground md:mt-12">
+  <div v-if="lot" class="mt-6 flex items-center gap-3 rounded-2xl bg-surface-soft px-3.5 py-3 text-[13px] text-subtle-foreground md:mt-8">
     <span class="size-11 shrink-0 overflow-hidden rounded-[10px] bg-pond">
       <AtomsKoiThumb :src="lot.photo" :alt="`${lot.title} ${lot.number}`" />
     </span>

@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import { Button } from '@sementaraid/vue/button'
+import { Skeleton } from '@sementaraid/vue/skeleton'
+import type { ProfileErrors, ProfileInput } from '~/utils/settings'
+
+useSeoMeta({ title: `Pengaturan · ${SITE_NAME}`, robots: 'noindex, nofollow' })
+
+const token = useCustomerToken()
+
+if (!token.value) {
+  await navigateTo({ path: ROUTES.login, query: { redirect: ROUTES.settings } }, { replace: true })
+}
+
+const sdk = useSdk()
+const { data: customer, status, refresh } = useCustomer()
+const { logout } = useAuth()
+
+const form = reactive<ProfileInput>({ firstName: '', lastName: '', phone: '' })
+const saved = reactive<ProfileInput>({ firstName: '', lastName: '', phone: '' })
+const submitted = ref(false)
+const touched = reactive(new Set<keyof ProfileInput>())
+const live = computed(() => validateProfile(form))
+const errors = computed<ProfileErrors>(() =>
+  Object.fromEntries(
+    Object.entries(live.value).filter(([field]) => submitted.value || touched.has(field as keyof ProfileInput)),
+  ) as ProfileErrors,
+)
+const saving = ref(false)
+const saveMessage = ref('')
+const saveFailed = ref(false)
+const sendingReset = ref(false)
+const resetMessage = ref('')
+const resetFailed = ref(false)
+
+watch(
+  customer,
+  (value) => {
+    if (!value) return
+    const next = {
+      firstName: value.first_name ?? '',
+      lastName: value.last_name ?? '',
+      phone: value.phone ?? '',
+    }
+    Object.assign(form, next)
+    Object.assign(saved, next)
+  },
+  { immediate: true },
+)
+
+const dirty = computed(
+  () =>
+    form.firstName.trim() !== saved.firstName ||
+    form.lastName.trim() !== saved.lastName ||
+    form.phone.trim() !== saved.phone,
+)
+
+const pending = computed(() => status.value === 'idle' || status.value === 'pending')
+
+const save = async () => {
+  if (saving.value) return
+  submitted.value = true
+  saveMessage.value = ''
+  saveFailed.value = false
+  if (Object.keys(live.value).length) return
+
+  saving.value = true
+  try {
+    await sdk.store.customers.me.mutate({
+      first_name: form.firstName.trim(),
+      last_name: form.lastName.trim(),
+      phone: form.phone.trim(),
+    })
+    Object.assign(saved, {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      phone: form.phone.trim(),
+    })
+    await Promise.all([
+      refresh(),
+      refreshNuxtData('account-summary'),
+      refreshNuxtData('account-addresses'),
+      refreshNuxtData('my-bids'),
+    ])
+    saveMessage.value = 'Data akun diperbarui.'
+  } catch {
+    saveFailed.value = true
+    saveMessage.value = 'Gagal menyimpan data akun. Coba lagi.'
+  } finally {
+    saving.value = false
+  }
+}
+
+const sendReset = async () => {
+  if (!customer.value || sendingReset.value) return
+  sendingReset.value = true
+  resetMessage.value = ''
+  resetFailed.value = false
+  try {
+    await sdk.auth.$actorType.$authProvider.resetPassword.mutate({
+      $actorType: 'customer',
+      $authProvider: 'emailpass',
+      identifier: customer.value.email,
+    } as never)
+    resetMessage.value = `Tautan ganti sandi dikirim ke ${customer.value.email}.`
+  } catch {
+    resetFailed.value = true
+    resetMessage.value = 'Gagal mengirim tautan. Coba lagi sebentar lagi.'
+  } finally {
+    sendingReset.value = false
+  }
+}
+</script>
+
+<template>
+  <div :class="CONTAINER" class="pb-10 md:pb-16">
+    <div class="grid pt-5 md:grid-cols-[232px_minmax(0,1fr)] md:gap-12 md:pt-8">
+      <OrganismsAccountSidebar
+        @logout="logout"
+      />
+
+      <div class="min-w-0">
+        <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Pengaturan</h1>
+        <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Data akun dan keamanan Anda.</p>
+
+        <div v-if="pending && !customer" aria-busy="true" aria-label="Memuat pengaturan" class="mt-5 grid gap-3">
+          <Skeleton class="h-4 w-24" />
+          <Skeleton class="h-[220px] rounded-2xl" />
+        </div>
+
+        <MoleculesStatePanel
+          v-else-if="!customer"
+          error
+          class="mt-4"
+          message="Data akun belum bisa dimuat. Periksa koneksi Anda lalu coba lagi."
+          @retry="refresh()"
+        />
+
+        <template v-else>
+          <section aria-labelledby="settings-profile" class="mt-6">
+            <p class="text-[11.5px] font-bold tracking-[0.08em] text-subtle-foreground uppercase">Data akun</p>
+            <h2 id="settings-profile" class="mt-1 text-[19px] font-extrabold tracking-[-0.02em]">Profil Anda</h2>
+            <p class="mt-1 text-[13.5px] text-subtle-foreground">Dipakai untuk pesanan, pengiriman, dan konfirmasi lelang.</p>
+
+            <form class="mt-4 grid gap-3.5" style="max-width: 40rem" novalidate @submit.prevent="save">
+              <div class="grid grid-cols-2 gap-3">
+                <MoleculesFormField
+                  id="settings-first-name"
+                  v-model="form.firstName"
+                  label="Nama depan"
+                  autocomplete="given-name"
+                  :error="errors.firstName"
+                  @blur="touched.add('firstName')"
+                />
+                <MoleculesFormField
+                  id="settings-last-name"
+                  v-model="form.lastName"
+                  label="Nama belakang"
+                  autocomplete="family-name"
+                  :error="errors.lastName"
+                  @blur="touched.add('lastName')"
+                />
+              </div>
+              <MoleculesFormField
+                id="settings-phone"
+                v-model="form.phone"
+                label="Telepon"
+                type="tel"
+                autocomplete="tel"
+                :error="errors.phone"
+                @blur="touched.add('phone')"
+              />
+
+              <div class="grid gap-1.5">
+                <span class="text-[13.5px] font-semibold">Email</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[15px] break-all">{{ customer.email }}</span>
+                  <span class="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] font-semibold text-primary">
+                    <IconsLock class="size-3" />
+                    Identitas akun
+                  </span>
+                </div>
+                <p class="text-[12.5px] text-muted-foreground">Email tidak bisa diubah di sini.</p>
+              </div>
+
+              <p
+                v-if="saveMessage"
+                role="status"
+                class="rounded-xl px-3 py-2 text-[13px]"
+                :class="saveFailed ? 'bg-live-soft text-live' : 'bg-success-soft text-success'"
+              >
+                {{ saveMessage }}
+              </p>
+
+              <div>
+                <Button
+                  type="submit"
+                  class="h-[46px] w-full rounded-full text-sm font-semibold md:h-10 md:w-auto md:px-5"
+                  :disabled="saving || !dirty"
+                >
+                  {{ saving ? 'Menyimpan…' : 'Simpan perubahan' }}
+                </Button>
+              </div>
+            </form>
+          </section>
+
+          <hr class="my-8 border-border" />
+
+          <section aria-labelledby="settings-password">
+            <p class="text-[11.5px] font-bold tracking-[0.08em] text-subtle-foreground uppercase">Sandi</p>
+            <h2 id="settings-password" class="mt-1 text-[19px] font-extrabold tracking-[-0.02em]">Ganti sandi</h2>
+            <p class="mt-1 max-w-lg text-[13.5px] text-subtle-foreground">
+              Kami kirim tautan ke <b class="font-semibold text-foreground">{{ customer.email }}</b>. Buka tautan itu
+              untuk memasang sandi baru.
+            </p>
+
+            <p
+              v-if="resetMessage"
+              role="status"
+              class="mt-3 max-w-xl rounded-xl px-3 py-2 text-[13px]"
+              :class="resetFailed ? 'bg-live-soft text-live' : 'bg-success-soft text-success'"
+            >
+              {{ resetMessage }}
+            </p>
+
+            <Button
+              variant="outline"
+              class="mt-4 h-[46px] w-full rounded-full text-sm font-semibold md:h-10 md:w-auto md:px-5"
+              :disabled="sendingReset"
+              @click="sendReset"
+            >
+              {{ sendingReset ? 'Mengirim…' : 'Kirim tautan ganti sandi' }}
+            </Button>
+          </section>
+        </template>
+      </div>
+    </div>
+  </div>
+</template>

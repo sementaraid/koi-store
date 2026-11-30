@@ -7,6 +7,15 @@ export const ROUTES = {
   community: '/komunitas',
   watchlist: '/pantauan',
   account: '/akun',
+  myBids: '/akun/bid',
+  orders: '/akun/pesanan',
+  addresses: '/akun/alamat',
+  reviews: '/akun/ulasan',
+  settings: '/akun/pengaturan',
+  farm: '/akun/kebun',
+  farmHome: '/akun/kebun/beranda',
+  farmSold: '/akun/kebun/terjual',
+  topup: '/akun/saldo-topup',
   becomeBreeder: '/jadi-breeder',
   help: '/bantuan',
   privacy: '/privasi',
@@ -22,7 +31,3 @@ export const lotHref = (id: string) => `${ROUTES.auctions}/${id}`
 
 export const partnerHref = (handle: string) => `${ROUTES.partners}/${handle}`
 
-export const catalogHref = (query: Record<string, string> = {}) => ({
-  path: ROUTES.catalogs,
-  query,
-})
