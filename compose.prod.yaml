@@ -9,6 +9,7 @@ name: koi-prod
 x-build: &build
   context: .
   dockerfile: Dockerfile.prod
+  secrets: [node_auth_token]
   args:
     NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_3f084428a653984427777ff67a644ad6771b91dae55861593194f7c7d5030369
     NEXT_PUBLIC_BASE_URL: https://koi.sunar.dev
@@ -83,8 +84,6 @@ services:
       SMTP_PASS: ""
       SMTP_FROM: "Koi Store <no-reply@koi.dev>"
       STOREFRONT_URL: https://koi.sunar.dev
-      STOREFRONT_REVALIDATE_URL: http://storefront:3001/api/revalidate
-      STOREFRONT_REVALIDATE_SECRET: ${REVALIDATE_SECRET:?set in .env.prod}
     volumes:
       - api_static:/app/packages/api/static
       - api_private:/app/packages/api/private-uploads
@@ -102,20 +101,19 @@ services:
   storefront:
     image: koi-store-prod:latest
     restart: unless-stopped
-    working_dir: /app/apps/storefront-koi
-    command: ["bun", "run", "start"]
+    # Nuxt SSR (apps/storefront-nuxt). apps/storefront-koi stays in the repo
+    # but is no longer built or served.
+    working_dir: /app/apps/storefront-nuxt
+    command: ["node", ".output/server/index.mjs"]
     networks:
       web:
         aliases: [koi-storefront]
     environment:
       NODE_ENV: production
-      MEDUSA_BACKEND_URL: http://api:9000
-      NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_3f084428a653984427777ff67a644ad6771b91dae55861593194f7c7d5030369
-      NEXT_PUBLIC_BASE_URL: https://koi.sunar.dev
-      NEXT_PUBLIC_DEFAULT_REGION: id
-      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?set in .env.prod}
-      NEXT_PUBLIC_SITE_NAME: Koi Auction House
-      NEXT_PUBLIC_SITE_DESCRIPTION: Lelang koi dari farm terverifikasi
+      PORT: "3001"
+      # The browser calls the API directly, so this must be the public URL.
+      NUXT_PUBLIC_MEDUSA_BACKEND_URL: https://api.koi.sunar.dev
+      NUXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_3f084428a653984427777ff67a644ad6771b91dae55861593194f7c7d5030369
     healthcheck:
       test:
         - CMD
@@ -152,6 +150,12 @@ services:
 networks:
   web:
     external: true
+
+# Build-only: lets bun install read @sementaraid/vue from GitHub Packages.
+# Set NODE_AUTH_TOKEN in .env.prod or the deploying shell.
+secrets:
+  node_auth_token:
+    environment: NODE_AUTH_TOKEN
 
 volumes:
   api_static:

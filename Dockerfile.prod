@@ -19,7 +19,10 @@ COPY . .
 
 # Install before any NODE_ENV=production: Next needs typescript/eslint from
 # devDependencies to build. Fall back if bun.lock and the manifests disagree.
-RUN bun install --frozen-lockfile \
+# @sementaraid/vue comes from GitHub Packages, so the install needs
+# NODE_AUTH_TOKEN (.npmrc). It arrives as a build secret and stays out of the image.
+RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN \
+    bun install --frozen-lockfile \
  || (echo "[build] bun.lock out of sync; retrying with bun install" && bun install)
 
 # NEXT_PUBLIC_* is inlined into the client and server bundles at build time;
@@ -41,7 +44,7 @@ ENV NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY \
 # those Mercur panels are unused (D-002, D-004), so it should warn and skip.
 RUN cd packages/api && bun run build
 
-RUN cd apps/storefront-koi && NODE_ENV=production bun run build
+RUN cd apps/storefront-nuxt && NODE_ENV=production bun run build
 RUN cd apps/admin-koi && NODE_ENV=production bun run build
 
 

@@ -16,7 +16,7 @@ const back = () => {
 
 <template>
   <div class="min-h-dvh bg-background text-foreground antialiased">
-    <header class="border-b border-border">
+    <header class="sticky top-0 z-40 border-b border-border bg-background">
       <div :class="[CONTAINER, 'flex h-14 items-center justify-between md:h-[68px]']">
         <button type="button" aria-label="Kembali" class="grid size-10 place-items-center md:hidden" @click="back">
           <IconsChevronDown class="size-[22px] rotate-90" />
@@ -25,9 +25,7 @@ const back = () => {
           :to="ROUTES.home"
           class="hidden items-center gap-2.5 text-[17px] font-extrabold tracking-[-0.02em] md:flex"
         >
-          <span class="grid size-[30px] place-items-center rounded-[9px] bg-primary text-primary-foreground">
-            <IconsFish class="size-[17px]" />
-          </span>
+          <img src="/logo.png" alt="" width="36" height="36" class="size-9" />
           {{ SITE_NAME }}
         </NuxtLink>
 

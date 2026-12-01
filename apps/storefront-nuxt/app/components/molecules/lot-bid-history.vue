@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { MyBidRow, StoreLotDetail } from '~/utils/bidding'
+import type { MyBidRow } from '~/utils/account'
+import type { StoreLotDetail } from '~/utils/bidding'
 
 const props = defineProps<{ bids: StoreLotDetail['bids']; myBid: MyBidRow | null | undefined; now: number }>()
 

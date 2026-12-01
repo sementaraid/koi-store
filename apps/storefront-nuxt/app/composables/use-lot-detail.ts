@@ -1,5 +1,6 @@
 import { ClientError } from '@mercurjs/client'
-import type { AcceptedBid, LotNotice, MyBidRow, StoreLotDetail } from '~/utils/bidding'
+import type { MyBidRow } from '~/utils/account'
+import type { AcceptedBid, LotNotice, StoreLotDetail } from '~/utils/bidding'
 
 export type LotPanelMode = 'closed' | 'ending' | 'unavailable' | 'loading' | 'guest' | 'join' | 'waiting' | 'bid'
 

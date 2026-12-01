@@ -1,11 +1,10 @@
 import type { InferClient } from '@mercurjs/client'
 import type { Routes } from '@acme/api/_generated'
+import type { MyBidRow } from './account'
 
 type Store = InferClient<Routes>['store']
 
 export type StoreLotDetail = Awaited<ReturnType<Store['lots']['$id']['query']>>['lot']
-
-export type MyBidRow = Awaited<ReturnType<Store['myBids']['query']>>['lots'][number]
 
 export type BidStanding = 'highest' | 'outbid' | 'none'
 

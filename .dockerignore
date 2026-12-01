@@ -4,6 +4,10 @@ node_modules
 **/.next
 **/.medusa
 **/dist
+**/.nuxt
+**/.output
+apps/storefront-nuxt/android
+apps/storefront-nuxt/ios
 .env
 **/.env
 .env.prod

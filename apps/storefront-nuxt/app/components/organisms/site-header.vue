@@ -5,17 +5,13 @@ const { data: customer } = useCustomer()
 </script>
 
 <template>
-  <header class="border-b border-border bg-background md:border-b-0">
+  <header class="sticky top-0 z-40 border-b border-border bg-background md:border-b-0">
     <div :class="[CONTAINER, 'flex h-14 items-center gap-2.5 md:h-[68px] md:gap-8']">
       <NuxtLink
         :to="ROUTES.home"
         class="flex items-center gap-2 text-[15.5px] font-extrabold tracking-[-0.02em] md:gap-2.5 md:text-[17px]"
       >
-        <span
-          class="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground md:size-[30px] md:rounded-[9px]"
-        >
-          <IconsFish class="size-4 md:size-[17px]" />
-        </span>
+        <img src="/logo.png" alt="" width="32" height="32" class="size-8 md:size-9" />
         {{ SITE_NAME }}
       </NuxtLink>
 

@@ -115,7 +115,7 @@ useSeoMeta({ title: () => `${name.value || 'Lot'} · ${SITE_NAME}` })
           </div>
         </div>
 
-        <aside class="contents md:sticky md:top-6 md:grid md:gap-5">
+        <aside class="contents md:sticky md:top-[92px] md:grid md:gap-5">
           <SectionsLotOverview :detail :lot :name :price :price-label="priceLabel" class="order-2" />
           <MoleculesLotBidHistory
             :bids="lot.bids"

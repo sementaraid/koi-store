@@ -34,8 +34,11 @@ export default defineNuxtConfig({
     head: {
       title: 'Koi Store',
       htmlAttrs: { lang: 'id' },
-      // viewport-fit=cover lets the mobile shell draw under the notch and home bar.
-      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }],
+      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
+      link: [
+        { rel: 'icon', type: 'image/png', href: '/favicon.png' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
     },
   },
 
