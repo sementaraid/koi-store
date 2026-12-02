@@ -6,8 +6,8 @@ import { ROOT, bin, fail, run } from "../cli"
 import { containerDatabaseUrl, postgresEnv, startLocalServices } from "../local-services"
 import { buildImage } from "./build"
 
-/** Mercur's own panels and stock storefront stay out of dev (D-002, D-004). */
-const EXCLUDED_WORKSPACES = ["@acme/admin", "storefront", "@acme/vendor"]
+/** Mercur's own panels and stock storefront stay out of dev (D-002, D-004). Dev runs the Nuxt storefront, not storefront-koi. */
+const EXCLUDED_WORKSPACES = ["@acme/admin", "storefront", "@acme/vendor", "storefront-koi"]
 
 const IMAGE = "koi-store:local"
 const COMPOSE_FILES = ["compose.local.yaml", "compose.apps.yaml", "compose.docker-local.yaml"]
