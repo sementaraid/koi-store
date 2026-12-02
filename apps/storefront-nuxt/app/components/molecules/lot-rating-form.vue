@@ -2,7 +2,7 @@
 import { Button } from '@sementaraid/vue/button'
 import type { WonLotRow } from '~/utils/account'
 
-const props = defineProps<{ lot: WonLotRow }>()
+const props = defineProps<{ lot: WonLotRow; compact?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 
 const sdk = useSdk()
@@ -11,8 +11,13 @@ const comment = ref('')
 const busy = ref(false)
 const failure = ref('')
 
-const title = computed(() => props.lot.product.title ?? 'Lot')
-const date = computed(() => props.lot.delivered_at ?? props.lot.shipped_at ?? props.lot.paid_at)
+const NOTE_MAX = 300
+const RATING_WORDS = ['', 'Buruk', 'Kurang', 'Cukup', 'Bagus', 'Sangat bagus']
+
+const title = computed(() => wonLotTitle(props.lot))
+const delivery = computed(() => reviewDeliveryLabel(props.lot))
+const commentId = computed(() => `rating-comment-${props.lot.id}`)
+const word = computed(() => RATING_WORDS[stars.value] ?? '')
 
 const submit = async () => {
   if (busy.value) return
@@ -28,7 +33,7 @@ const submit = async () => {
     await sdk.store.wonLots.$id.rating.mutate({
       $id: props.lot.id,
       stars: stars.value,
-      comment: comment.value.trim() || null,
+      comment: comment.value.trim().slice(0, NOTE_MAX) || null,
     })
     emit('done')
   } catch (error) {
@@ -40,38 +45,57 @@ const submit = async () => {
 </script>
 
 <template>
-  <article class="min-w-0 rounded-2xl border border-border p-4">
-    <div class="flex items-start gap-3">
+  <article :class="compact ? 'min-w-0' : 'min-w-0 rounded-2xl border border-border p-4'">
+    <div v-if="!compact" class="flex items-start gap-3">
       <span class="size-[54px] shrink-0 overflow-hidden rounded-xl bg-pond">
         <AtomsKoiThumb :src="lot.product.thumbnail ?? undefined" :alt="title" />
       </span>
       <div class="min-w-0 flex-1">
-        <h3 class="truncate text-[15px] font-bold">{{ title }}</h3>
         <p class="truncate text-[12.5px] text-muted-foreground">
-          {{ lot.seller.name }}<template v-if="date"> · {{ formatDateTimeShort(date) }}</template>
+          <template v-if="delivery">{{ delivery }} · </template>{{ lot.seller.name }}
         </p>
+        <h3 class="truncate text-[15px] font-bold">{{ title }}</h3>
       </div>
     </div>
 
-    <form class="mt-3 grid gap-2.5" novalidate @submit.prevent="submit">
-      <MoleculesStarRating v-model="stars" interactive aria-label="Nilai farm" />
-      <label class="sr-only" for="rating-comment">Catatan untuk farm (opsional)</label>
-      <textarea
-        id="rating-comment"
-        v-model="comment"
-        rows="2"
-        maxlength="500"
-        placeholder="Cerita singkat soal koi dan farm ini (opsional)"
-        class="w-full resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-[13.5px] outline-none placeholder:text-muted-foreground focus:border-primary"
-      />
+    <form class="grid" :class="compact ? 'gap-4' : 'mt-3 gap-2.5'" novalidate @submit.prevent="submit">
+      <div class="grid gap-1">
+        <div class="flex justify-center [&_button]:p-2.5">
+          <MoleculesStarRating v-model="stars" interactive aria-label="Nilai farm" />
+        </div>
+        <p v-if="word" aria-live="polite" class="text-center text-[13.5px] font-semibold text-subtle-foreground">
+          {{ word }}
+        </p>
+      </div>
+
+      <div class="grid gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <label :for="commentId" class="text-[13px] font-semibold">Komentar (opsional)</label>
+          <span class="text-[11.5px] tabular-nums text-muted-foreground">{{ comment.length }}/{{ NOTE_MAX }}</span>
+        </div>
+        <textarea
+          :id="commentId"
+          v-model="comment"
+          rows="3"
+          :maxlength="NOTE_MAX"
+          placeholder="Ceritakan pengalaman Anda (opsional)"
+          class="w-full resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-[13.5px] outline-none placeholder:text-muted-foreground focus:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+        />
+      </div>
+
       <p v-if="failure" role="alert" class="text-[12.5px] text-live">{{ failure }}</p>
-      <Button
-        type="submit"
-        class="h-[44px] w-full rounded-full text-sm font-semibold md:ml-auto md:flex md:h-9 md:w-auto md:px-4"
-        :disabled="busy"
-      >
-        {{ busy ? 'Mengirim…' : 'Kirim penilaian' }}
-      </Button>
+
+      <div :class="compact ? 'flex gap-2' : 'flex gap-2 md:justify-end'">
+        <slot name="cancel" />
+        <Button
+          type="submit"
+          class="h-11 rounded-full text-sm font-semibold"
+          :class="compact ? 'flex-1' : 'flex-1 md:flex-none md:px-4'"
+          :disabled="busy"
+        >
+          {{ busy ? 'Mengirim…' : 'Kirim ulasan' }}
+        </Button>
+      </div>
     </form>
   </article>
 </template>

@@ -1,6 +1,16 @@
 import type { WonLotRow } from './account'
 
+export type ReviewTab = 'pending' | 'done'
+
 const RATEABLE_STATUSES = ['shipped', 'delivered', 'claimed']
+
+// US-057: rateable lots include `shipped`, so only a delivered lot says
+// "Diterima"; everything else is still on its way ("Dikirim").
+export const reviewDeliveryLabel = (lot: Pick<WonLotRow, 'delivered_at' | 'shipped_at'>) => {
+  if (lot.delivered_at) return `Diterima ${formatDate(lot.delivered_at)}`
+  if (lot.shipped_at) return `Dikirim ${formatDate(lot.shipped_at)}`
+  return null
+}
 
 export const rateableLots = (lots: WonLotRow[]) =>
   lots.filter((lot) => !lot.rating && RATEABLE_STATUSES.includes(lot.status))

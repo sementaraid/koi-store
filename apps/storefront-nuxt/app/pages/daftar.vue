@@ -75,7 +75,6 @@ const submit = async () => {
         autocomplete="tel-national"
         prefix="+62"
         placeholder="812 3456 7890"
-        hint="Untuk kabar saat bid Anda tersalip."
         :error="errors.phone"
         :valid="filled('phone')"
       />
@@ -112,8 +111,7 @@ const submit = async () => {
             @update:model-value="terms = $event === true"
           />
           <span>
-            Saya setuju dengan
-            <NuxtLink :to="ROUTES.terms" class="font-semibold text-primary hover:underline">Syarat lelang</NuxtLink>,
+            Saya setuju dengan Syarat lelang,
             termasuk bahwa bid yang sudah dipasang tidak bisa dibatalkan.
           </span>
         </label>

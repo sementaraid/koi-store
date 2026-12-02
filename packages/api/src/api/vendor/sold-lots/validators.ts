@@ -13,6 +13,15 @@ export const SOLD_LOT_STATUSES = [
 export const VendorGetSoldLotsParams = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   offset: z.coerce.number().int().min(0).optional().default(0),
+  // v5 BE-2: `?status=paid` or `?status=won&status=paid`; `count` follows it.
+  status: z
+    .union([z.enum(SOLD_LOT_STATUSES), z.array(z.enum(SOLD_LOT_STATUSES)).min(1)])
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : Array.isArray(value) ? value : [value]
+    ),
+  // v5 BE-2: one of the caller's auctions; another seller's id lists nothing.
+  auction_id: z.string().min(1).optional(),
 })
 
 export type VendorGetSoldLotsParamsType = z.infer<

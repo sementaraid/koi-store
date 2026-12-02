@@ -289,14 +289,18 @@ export const GET = async (
 
   const limit = req.validatedQuery.limit ?? 20
   const offset = req.validatedQuery.offset ?? 0
+  const { status, auction_id } = req.validatedQuery
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
 
   const { data, metadata } = await query.graph({
     entity: "lot",
     fields: SOLD_LOT_FIELDS,
     filters: {
-      auction: { seller_id: sellerId },
-      status: [...SOLD_LOT_STATUSES],
+      auction: {
+        seller_id: sellerId,
+        ...(auction_id ? { id: auction_id } : {}),
+      },
+      status: status ?? [...SOLD_LOT_STATUSES],
     },
     pagination: { skip: offset, take: limit, order: { closed_at: "DESC" } },
   })

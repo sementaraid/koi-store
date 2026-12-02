@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Skeleton } from '@sementaraid/vue/skeleton'
-import { FARM_FILTERS } from '~/utils/farm'
+import { FARM_FILTERS, farmEmptyState } from '~/utils/farm'
 
 useSeoMeta({ title: `Area peternak · ${SITE_NAME}`, robots: 'noindex, nofollow' })
 
@@ -17,18 +17,25 @@ const current = computed(() => {
   const value = typeof route.query.status === 'string' ? route.query.status : ''
   return FARM_FILTERS.some((filter) => filter.id === value) ? value : ''
 })
-const farm = useFarm()
-const { data: customer } = useCustomer()
+
+const farm = await useFarm()
 const { logout } = useAuth()
 
 const seller = computed(() => farm.data.value?.seller ?? null)
+const sellerId = computed(() => seller.value?.id ?? null)
 const approved = computed(() => (seller.value ? farmStatus(seller.value).approved : false))
 const allAuctions = computed(() => farm.data.value?.auctions ?? [])
 const auctions = computed(() =>
   current.value ? allAuctions.value.filter((auction) => auction.status === current.value) : allAuctions.value,
 )
 const stats = computed(() => farmStats(allAuctions.value))
+const counts = computed(() => farmFilterCounts(allAuctions.value))
+const summary = await useFarmSummary(sellerId)
+
 const loading = computed(() => farm.status.value === 'idle' || farm.status.value === 'pending')
+const summaryLoading = computed(() => summary.status.value === 'idle' || summary.status.value === 'pending')
+const summaryData = computed(() => summary.data.value)
+
 watch(
   [() => farm.status.value, approved],
   ([state, ok]) => {
@@ -38,6 +45,55 @@ watch(
 )
 
 const filterHref = (id: string) => (id ? { path: ROUTES.farmHome, query: { status: id } } : ROUTES.farmHome)
+const empty = computed(() => farmEmptyState(current.value))
+
+const monthLabel = computed(() =>
+  formatMonth(new Date(summaryData.value?.asOf ?? Date.now()).toISOString()),
+)
+
+const subtitle = computed(() => {
+  if (!seller.value) return 'Kelola lelang dan lot dari farm Anda.'
+  const value = summaryData.value
+  if (!value || value.error) return seller.value.name
+  if (value.rating === null) return `${seller.value.name} · belum ada ulasan`
+  return `${seller.value.name} · rating ${formatRating(value.rating)} dari ${formatCount(value.ratingCount)} ulasan`
+})
+
+const ratingValue = computed(() => {
+  const value = summaryData.value
+  return value && !value.error && value.rating !== null ? `${formatRating(value.rating)} ★` : '—'
+})
+const ratingNote = computed(() => {
+  const value = summaryData.value
+  if (!value) return undefined
+  if (value.error) return 'Belum bisa dimuat'
+  return value.ratingCount ? `${formatCount(value.ratingCount)} ulasan` : 'Belum ada ulasan'
+})
+
+const soldValue = computed(() =>
+  summaryData.value && !summaryData.value.error ? formatCount(summaryData.value.soldCount) : '—',
+)
+const soldNote = computed(() => {
+  const value = summaryData.value
+  if (!value) return undefined
+  if (value.error) return 'Belum bisa dimuat'
+  return value.soldCount ? 'Termasuk yang belum dibayar' : 'Belum ada lot terjual'
+})
+
+const paidValue = computed(() =>
+  summaryData.value && !summaryData.value.error ? formatPrice(summaryData.value.paidThisMonth) : '—',
+)
+const paidNote = computed(() => {
+  const value = summaryData.value
+  if (!value) return undefined
+  if (value.error) return 'Belum bisa dimuat'
+  return value.paidLotsThisMonth
+    ? `${formatCount(value.paidLotsThisMonth)} lot · ${monthLabel.value}`
+    : 'Belum ada dana cair bulan ini'
+})
+
+const liveValue = computed(() => `${stats.value.live} lelang`)
+const liveNote = computed(() => (stats.value.liveLots ? `${stats.value.liveLots} lot` : 'Belum ada lelang live'))
 </script>
 
 <template>
@@ -49,25 +105,36 @@ const filterHref = (id: string) => (id ? { path: ROUTES.farmHome, query: { statu
       />
 
       <div class="min-w-0">
-        <div class="flex items-end justify-between gap-3">
+        <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div class="min-w-0">
             <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Area peternak</h1>
-            <p class="mt-0.5 text-[14.5px] text-subtle-foreground">
-              <template v-if="seller">{{ seller.name }} · Farm terverifikasi</template>
-              <template v-else>Kelola lelang dan lot dari farm Anda.</template>
-            </p>
+            <p class="mt-0.5 text-[14.5px] text-subtle-foreground">{{ subtitle }}</p>
           </div>
-          <NuxtLink
-            :to="ROUTES.farmSold"
-            class="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border px-4 text-[13.5px] font-semibold md:h-10"
-          >
-            <IconsBox class="size-4" />
-            Lot terjual
-          </NuxtLink>
+          <div class="flex gap-2 md:shrink-0">
+            <NuxtLink
+              :to="ROUTES.farmSold"
+              class="flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-border px-4 text-[13.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-10 md:flex-none"
+            >
+              <IconsBox class="size-4" />
+              Lot terjual
+            </NuxtLink>
+            <NuxtLink
+              :to="ROUTES.farmAuctionNew"
+              class="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-[13.5px] font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-10 md:flex-none"
+            >
+              <IconsGavel class="size-4" />
+              Buat lelang
+            </NuxtLink>
+          </div>
         </div>
 
-        <div v-if="loading && !farm.data.value" aria-busy="true" aria-label="Memuat area peternak" class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
-          <Skeleton v-for="n in 4" :key="n" class="rounded-2xl md:h-[105px]" :class="n < 3 ? 'h-[116px]' : 'h-[97px]'" />
+        <div
+          v-if="loading && !farm.data.value"
+          aria-busy="true"
+          aria-label="Memuat area peternak"
+          class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4"
+        >
+          <Skeleton v-for="n in 4" :key="n" class="h-[97px] rounded-2xl md:h-[105px]" />
         </div>
 
         <MoleculesStatePanel
@@ -78,66 +145,94 @@ const filterHref = (id: string) => (id ? { path: ROUTES.farmHome, query: { statu
           @retry="farm.refresh()"
         />
 
-        <dl v-else class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
-            <MoleculesAccountStat icon="truck" label="Sedang live" :value="String(stats.live)" :note="`${stats.live} lelang`" />
-            <MoleculesAccountStat icon="check" label="Menunggu persetujuan" :value="String(stats.pending)" note="Dicek admin" />
-            <MoleculesAccountStat icon="gavel" label="Terjadwal" :value="String(stats.scheduled)" note="Akan mulai" />
-            <MoleculesAccountStat icon="wallet" label="Total lelang" :value="String(stats.total)" note="Semua status" />
-          </dl>
+        <div v-else class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
+          <MoleculesFarmStatCard
+            icon="star"
+            label="Rating"
+            :value="ratingValue"
+            :note="ratingNote"
+            :loading="summaryLoading"
+          />
+          <MoleculesFarmStatCard
+            icon="box"
+            label="Lot terjual"
+            :value="soldValue"
+            :note="soldNote"
+            :loading="summaryLoading"
+          />
+          <MoleculesFarmStatCard
+            icon="wallet"
+            label="Dana cair bulan ini"
+            :value="paidValue"
+            :note="paidNote"
+            :loading="summaryLoading"
+            highlight
+          />
+          <MoleculesFarmStatCard
+            icon="gavel"
+            label="Sedang live"
+            :value="liveValue"
+            :note="liveNote"
+          />
+        </div>
 
         <template v-if="farm.status.value !== 'error'">
           <h2 class="mt-7 text-[17px] font-bold tracking-[-0.01em]">Lelang</h2>
 
-          <nav aria-label="Filter status lelang" class="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto pb-1">
+          <nav aria-label="Filter status lelang" class="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
             <NuxtLink
               v-for="filter in FARM_FILTERS"
               :key="filter.id || 'semua'"
               :to="filterHref(filter.id)"
-              class="flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold whitespace-nowrap"
+              :aria-current="current === filter.id ? 'page' : undefined"
+              class="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-9"
               :class="current === filter.id ? 'bg-brand-soft text-primary' : 'border border-border text-subtle-foreground'"
             >
-              {{ filter.label }}
+              <span class="md:hidden">{{ filter.short }}</span>
+              <span class="hidden md:inline">{{ filter.label }}</span>
+              <Skeleton v-if="!farm.data.value" class="h-3 w-4 rounded-full" />
+              <span
+                v-else
+                class="rounded-full px-1.5 text-[11px] font-semibold"
+                :class="current === filter.id ? 'bg-background/70 text-primary' : 'bg-surface-soft text-subtle-foreground'"
+              >
+                {{ counts[filter.id] ?? 0 }}
+              </span>
             </NuxtLink>
           </nav>
 
           <div v-if="loading && !farm.data.value" class="mt-3 overflow-hidden rounded-2xl border border-border">
-            <div v-for="n in 5" :key="n" class="flex h-[77px] items-center gap-3 px-3.5 md:h-[89px] md:px-4" :class="n > 1 ? 'border-t border-border' : ''">
-              <Skeleton class="size-[52px] shrink-0 rounded-[10px] md:size-[64px] md:rounded-xl" />
+            <div
+              v-for="n in 5"
+              :key="n"
+              class="flex h-[84px] items-center gap-3 px-3.5 md:h-[92px] md:px-4"
+              :class="n > 1 ? 'border-t border-border' : ''"
+            >
+              <Skeleton class="size-10 shrink-0 rounded-[10px] md:size-12" />
               <div class="grid flex-1 gap-2">
-                <Skeleton class="h-4 w-32" />
-                <Skeleton class="h-3 w-48" />
+                <Skeleton class="h-4 w-40" />
+                <Skeleton class="h-3 w-28" />
               </div>
               <Skeleton class="h-5 w-16 shrink-0 rounded-full" />
             </div>
           </div>
 
           <div v-else-if="auctions.length" class="mt-3 overflow-hidden rounded-2xl border border-border">
-            <div
+            <MoleculesFarmAuctionRow
               v-for="(auction, index) in auctions"
               :key="auction.id"
-              class="flex items-center gap-3 px-3.5 py-3 md:px-4"
+              :auction
               :class="index ? 'border-t border-border' : ''"
-            >
-              <span class="grid size-[52px] shrink-0 place-items-center rounded-[10px] bg-pond text-white/80 md:size-[64px] md:rounded-xl">
-                <IconsFish class="size-6" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <b class="block truncate text-[14px]">Lelang {{ auction.lot_count }} lot</b>
-                <p class="truncate text-[12px] text-muted-foreground">{{ auctionPeriod(auction) }}</p>
-              </div>
-              <span
-                class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold"
-                :class="AUCTION_STATUS_TONES[auction.status] ?? 'bg-surface-soft text-subtle-foreground'"
-              >
-                {{ AUCTION_STATUS_LABELS[auction.status] ?? auction.status }}
-              </span>
-            </div>
+            />
           </div>
 
-          <div v-else class="mt-3 rounded-2xl border border-border px-4 py-6 text-center text-[13.5px] text-subtle-foreground">
-            Belum ada lelang untuk filter ini.
-            <NuxtLink :to="ROUTES.farmHome" class="font-semibold text-primary hover:underline">Lihat semua</NuxtLink>
-          </div>
+          <MoleculesFarmEmptyState
+            v-else
+            :title="empty.title"
+            :body="empty.body"
+            cta="Buat lelang"
+            :to="ROUTES.farmAuctionNew"
+          />
         </template>
       </div>
     </div>

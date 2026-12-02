@@ -10,22 +10,32 @@ if (!token.value) {
   await navigateTo({ path: ROUTES.login, query: { redirect: ROUTES.farm } }, { replace: true })
 }
 
-const farm = useFarm()
-const { data: customer } = useCustomer()
+// Awaited so the server renders the final branch, not a skeleton the client replaces (hydration).
+const farm = await useFarm()
+const { data: customer, status: customerStatus, refresh: refreshCustomer } = await useFarmRegisterCustomer()
 const { logout } = useAuth()
 
 const seller = computed<FarmSeller | null>(() => farm.data.value?.seller ?? null)
 const approved = computed(() => (seller.value ? farmStatus(seller.value).approved : false))
 const status = computed(() => (seller.value ? farmStatus(seller.value) : null))
-const loading = computed(() => farm.status.value === 'idle' || farm.status.value === 'pending')
-watch(
-  approved,
-  (value) => {
-    if (value) navigateTo(ROUTES.farmHome, { replace: true })
-  },
-  { immediate: true },
-)
+const sellerId = computed(() => seller.value?.id ?? null)
+const summary = await useFarmSummary(sellerId)
 
+const loading = computed(() => farm.status.value === 'idle' || farm.status.value === 'pending')
+const summaryLoading = computed(() => summary.status.value === 'idle' || summary.status.value === 'pending')
+const registering = computed(() => !loading.value && !seller.value && farm.status.value !== 'error')
+const customerLoading = computed(() => customerStatus.value === 'idle' || customerStatus.value === 'pending')
+
+const title = computed(() => {
+  if (registering.value) return 'Daftar jadi farm'
+  return approved.value ? 'Profil farm' : 'Farm'
+})
+const subtitle = computed(() => {
+  if (registering.value) return 'Lelang koi dari kolam Anda sendiri.'
+  return approved.value
+    ? 'Ini yang dilihat pembeli di halaman farm dan setiap lot Anda.'
+    : 'Kelola lelang dan lot dari farm Anda.'
+})
 </script>
 
 <template>
@@ -37,8 +47,20 @@ watch(
       />
 
       <div class="min-w-0">
-        <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Farm</h1>
-        <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Kelola lelang dan lot dari farm Anda.</p>
+        <NuxtLink
+          v-if="registering || approved"
+          :to="registering ? ROUTES.account : ROUTES.farmHome"
+          class="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-subtle-foreground md:hidden"
+        >
+          <IconsArrowLeft class="size-4" />
+          {{ registering ? 'Akun' : 'Area peternak' }}
+        </NuxtLink>
+        <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">
+          {{ title }}
+        </h1>
+        <p class="mt-0.5 text-[14.5px] text-subtle-foreground">
+          {{ subtitle }}
+        </p>
 
         <div v-if="loading && !farm.data.value" aria-busy="true" aria-label="Memuat farm" class="mt-5 grid gap-3">
           <Skeleton class="h-[140px] rounded-2xl" />
@@ -50,6 +72,13 @@ watch(
           class="mt-4"
           message="Status farm belum bisa dimuat. Periksa koneksi Anda lalu coba lagi."
           @retry="farm.refresh()"
+        />
+
+        <OrganismsFarmProfileView
+          v-else-if="seller && approved"
+          :seller
+          :summary="summary.data.value ?? null"
+          :summary-loading="summaryLoading"
         />
 
         <div v-else-if="seller && status" class="mt-4 rounded-2xl border border-border p-4">
@@ -67,11 +96,19 @@ watch(
           </p>
         </div>
 
-        <div v-else class="mt-4 rounded-2xl border border-border px-4 py-6 text-[13.5px] text-subtle-foreground">
-          <b class="mb-1 block text-foreground">Akun ini belum terdaftar sebagai farm.</b>
-          Pendaftaran farm belum tersedia di versi ini. Setelah farm terdaftar dan disetujui admin, area peternak
-          terbuka di sini.
+        <div v-else-if="customerLoading" aria-busy="true" aria-label="Memuat akun" class="mt-5 grid gap-3">
+          <Skeleton class="h-[260px] rounded-2xl" />
         </div>
+
+        <MoleculesStatePanel
+          v-else-if="!customer"
+          error
+          class="mt-4"
+          message="Data akun belum bisa dimuat. Periksa koneksi Anda lalu coba lagi."
+          @retry="refreshCustomer()"
+        />
+
+        <OrganismsFarmRegister v-else :email="customer.email" :phone="customer.phone || null" @registered="farm.refresh()" />
       </div>
     </div>
   </div>

@@ -3,30 +3,69 @@ import { SOLD_PER_PAGE } from '~/utils/sold-lots'
 
 type ClaimsPage = { claims: VendorClaim[] }
 
-export const useSoldLots = (sellerId: Ref<string | null>, page: Ref<number>) => {
-  const sdk = useVendorSdk()
+const sellerHeaders = (sellerId: Ref<string | null>) => {
   const member = useMemberToken()
+  return {
+    headers: () => ({ authorization: `Bearer ${member.value}`, 'x-seller-id': sellerId.value ?? '' }),
+    ready: () => Boolean(sellerId.value && member.value),
+  }
+}
 
-  const headers = () => ({ authorization: `Bearer ${member.value}`, 'x-seller-id': sellerId.value ?? '' })
+// One filtered call per lot group (BE-2). Its `count` is the exact number for
+// the matching tab, not just the current page.
+export const useSoldLots = (
+  sellerId: Ref<string | null>,
+  statuses: readonly string[],
+  page: Ref<number>,
+) => {
+  const sdk = useVendorSdk()
+  const { headers, ready } = sellerHeaders(sellerId)
+  const key = () => `farm-sold-${sellerId.value}-${statuses.join('-')}-${page.value}`
 
   const data = useAsyncData(
-    () => `farm-sold-${sellerId.value}-${page.value}`,
+    key,
     async () => {
-      if (!sellerId.value || !member.value) return null
-      const [lots, claims] = await Promise.all([
-        sdk.vendor.soldLots.query({
-          limit: SOLD_PER_PAGE,
-          offset: (page.value - 1) * SOLD_PER_PAGE,
-          fetchOptions: { headers: headers() },
-        } as never) as unknown as Promise<SoldLotsPage>,
-        (sdk.vendor.claims.query({ limit: 100, offset: 0, fetchOptions: { headers: headers() } } as never) as unknown as Promise<ClaimsPage>)
-          .then((res) => res.claims)
-          .catch(() => null),
-      ])
-      return { lots: lots.lots, count: lots.count, claims }
+      if (!ready()) return null
+      const result = (await sdk.vendor.soldLots.query({
+        limit: SOLD_PER_PAGE,
+        offset: (page.value - 1) * SOLD_PER_PAGE,
+        status: [...statuses],
+        fetchOptions: { headers: headers() },
+      } as never)) as unknown as SoldLotsPage
+      return { lots: result.lots, count: result.count }
     },
-    { watch: [sellerId, page] },
+    { watch: [sellerId, page, () => statuses.join(',')] },
   )
+
+  return { data }
+}
+
+export const useSoldLotClaims = (sellerId: Ref<string | null>) => {
+  const sdk = useVendorSdk()
+  const { headers, ready } = sellerHeaders(sellerId)
+
+  const data = useAsyncData(
+    () => `farm-sold-claims-${sellerId.value}`,
+    async () => {
+      if (!ready()) return null
+      const result = await (
+        sdk.vendor.claims.query({
+          limit: 100,
+          offset: 0,
+          fetchOptions: { headers: headers() },
+        } as never) as unknown as Promise<ClaimsPage>
+      ).catch(() => null)
+      return result ? { claims: result.claims } : null
+    },
+    { watch: [sellerId] },
+  )
+
+  return { data }
+}
+
+export const useSoldLotActions = (sellerId: Ref<string | null>) => {
+  const sdk = useVendorSdk()
+  const { headers } = sellerHeaders(sellerId)
 
   const reveal = (id: string) =>
     sdk.vendor.soldLots.$id.reveal
@@ -52,5 +91,5 @@ export const useSoldLots = (sellerId: Ref<string | null>, page: Ref<number>) => 
     return URL.createObjectURL(await response.blob())
   }
 
-  return { data, reveal, ship, decideClaim, claimVideo }
+  return { reveal, ship, decideClaim, claimVideo }
 }

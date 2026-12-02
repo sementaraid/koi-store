@@ -15,6 +15,7 @@ export const ROUTES = {
   farm: '/akun/kebun',
   farmHome: '/akun/kebun/beranda',
   farmSold: '/akun/kebun/terjual',
+  farmAuctionNew: '/akun/kebun/lelang/baru',
   topup: '/akun/saldo-topup',
   becomeBreeder: '/jadi-breeder',
   help: '/bantuan',
@@ -22,7 +23,11 @@ export const ROUTES = {
   terms: '/syarat',
   login: '/masuk',
   signup: '/daftar',
+  forgotPassword: '/lupa-sandi',
+  resetPassword: '/atur-sandi',
 } as const
+
+export const farmAuctionHref = (id: string) => `${ROUTES.farm}/lelang/${id}`
 
 export const auctionsTabHref = (tab: string) =>
   tab === 'live' ? ROUTES.auctions : `${ROUTES.auctions}?status=${tab}`

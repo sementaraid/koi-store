@@ -1,5 +1,6 @@
 import type { InferClient } from '@mercurjs/client'
 import type { Routes } from '@acme/api/_generated'
+import { formatPrice } from './format'
 
 type Store = InferClient<Routes>['store']
 export type WalletTransaction = Awaited<ReturnType<Store['wallet']['query']>>['transactions'][number]
@@ -31,6 +32,69 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 export const transactionLabel = (type: string) => TYPE_LABELS[type] ?? type
+
+export type WalletHistoryRow = {
+  id: string
+  created_at: string
+  keterangan: string
+  amount: number
+  label: string
+  tone: string
+  reason: string | null
+}
+
+const BADGE_NEUTRAL = 'bg-surface-soft text-subtle-foreground'
+const BADGE_SUCCESS = 'bg-success-soft text-success'
+const BADGE_REJECTED = 'bg-live-soft text-live'
+
+const walletKeterangan = (transaction: WalletTransaction, bankName: string | null) => {
+  if (transaction.type === 'manual_topup') {
+    const bank = bankName ?? transaction.description
+    return bank ? `Top-up via ${bank}` : 'Top-up saldo'
+  }
+  return transaction.description
+    ? `${transactionLabel(transaction.type)} · ${transaction.description}`
+    : transactionLabel(transaction.type)
+}
+
+// An approved request already has its ledger credit, so only pending and
+// rejected requests join the ledger rows. Otherwise one top-up lists twice.
+export const mergeWalletHistory = (
+  transactions: WalletTransaction[],
+  requests: TopupRequest[],
+  bankName: string | null,
+): WalletHistoryRow[] => {
+  const ledger = transactions.map((transaction) => ({
+    id: `wallet-${transaction.id}`,
+    created_at: transaction.created_at,
+    keterangan: walletKeterangan(transaction, bankName),
+    amount: transaction.amount,
+    label: transaction.amount < 0 ? 'Selesai' : 'Masuk ke saldo',
+    tone: transaction.amount < 0 ? BADGE_NEUTRAL : BADGE_SUCCESS,
+    reason: null,
+  }))
+  const pending = requests
+    .filter((request) => request.status !== 'approved')
+    .map((request) => ({
+      id: `topup-${request.id}`,
+      created_at: request.created_at,
+      keterangan: bankName ? `Top-up via ${bankName}` : 'Top-up saldo',
+      amount: request.amount,
+      label: request.status === 'rejected' ? 'Ditolak' : 'Menunggu pemeriksaan',
+      tone: request.status === 'rejected' ? BADGE_REJECTED : BADGE_NEUTRAL,
+      reason: request.reason ?? null,
+    }))
+  return [...ledger, ...pending].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : -1),
+  )
+}
+
+// Sum over the loaded page of requests (limit 20), not a server total.
+export const pendingTopupTotal = (requests: TopupRequest[]) =>
+  requests.reduce((sum, request) => (request.status === 'pending' ? sum + request.amount : sum), 0)
+
+export const formatSignedAmount = (amount: number) =>
+  `${amount < 0 ? '−' : '+'} ${formatPrice(Math.abs(amount))}`
 
 export const TOPUP_STATUS_LABELS: Record<TopupRequest['status'], string> = {
   pending: 'Menunggu pemeriksaan',

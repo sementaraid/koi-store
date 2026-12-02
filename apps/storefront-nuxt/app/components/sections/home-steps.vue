@@ -4,9 +4,6 @@
       title="Baru pertama kali ikut lelang?"
       title-short="Baru pertama kali?"
       subtitle="Empat langkah, sekitar 5 menit"
-      link-label="Baca panduan lengkap →"
-      link-label-short="Panduan"
-      :to="ROUTES.guide"
     />
 
     <ol

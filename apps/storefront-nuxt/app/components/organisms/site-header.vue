@@ -2,9 +2,12 @@
 import { Button } from '@sementaraid/vue/button'
 
 const { data: customer } = useCustomer()
+const { data: account } = useAccount()
 const route = useRoute()
 const router = useRouter()
-const showBack = computed(() => route.path !== ROUTES.home)
+const isAccount = computed(() => route.path === ROUTES.account || route.path.startsWith(`${ROUTES.account}/`))
+const showBack = computed(() => route.path !== ROUTES.home && !isAccount.value)
+const balance = computed(() => account.value?.balance ?? null)
 
 const back = () => {
   if (window.history.state?.back) router.back()
@@ -19,7 +22,7 @@ const back = () => {
         v-if="showBack"
         type="button"
         aria-label="Kembali"
-        class="grid size-10 place-items-center md:hidden"
+        class="grid size-11 place-items-center md:hidden"
         @click="back"
       >
         <IconsArrowLeft class="size-[22px]" />
@@ -28,7 +31,7 @@ const back = () => {
         :to="ROUTES.home"
         :class="[
           showBack ? 'hidden md:flex' : 'flex',
-          'items-center gap-2 text-[15.5px] font-extrabold tracking-[-0.02em] md:gap-2.5 md:text-[17px]',
+          'min-h-11 items-center gap-2 text-base font-extrabold tracking-[-0.02em] md:min-h-0 md:gap-2.5 md:text-[17px]',
         ]"
       >
         <img src="/logo.png" alt="" width="32" height="32" class="size-8 md:size-9" />
@@ -47,8 +50,18 @@ const back = () => {
       </nav>
 
       <div class="ml-auto flex items-center gap-3.5 md:gap-2.5">
-        <NuxtLink :to="ROUTES.catalogs" aria-label="Cari koi" class="text-foreground md:hidden">
-          <IconsSearch class="size-[22px]" />
+        <NuxtLink
+          v-if="customer && balance !== null"
+          :to="ROUTES.topup"
+          class="flex h-11 items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span class="flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-sm font-bold text-primary md:px-3.5">
+            <IconsWallet class="size-4" />
+            <span class="sr-only">Saldo</span>
+            <span class="md:hidden">{{ formatShortPrice(balance) }}</span>
+            <span class="hidden md:inline">{{ formatPrice(balance) }}</span>
+            <span class="sr-only">top-up</span>
+          </span>
         </NuxtLink>
         <MoleculesAccountMenu
           v-if="customer"

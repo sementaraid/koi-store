@@ -40,15 +40,28 @@ const busy = ref(false)
 const failure = ref<string | null>(null)
 
 const dialog = computed(() => {
-  const name = remedy.value.toLowerCase()
   if (action.value === 'accept') {
-    return { title: 'Setujui klaim?', description: `Klaim dengan ${name} disetujui. Pemenang akan dihubungi untuk penyelesaian.`, label: 'Setujui' }
+    return {
+      title: 'Setujui klaim?',
+      description:
+        props.claim.remedy === 'refund'
+          ? 'Klaim disetujui. Admin mengurus pengembalian dana ke pemenang.'
+          : 'Klaim disetujui. Siapkan ikan pengganti untuk pemenang.',
+      label: 'Setujui',
+    }
   }
   if (action.value === 'dispute') {
-    return { title: 'Ajukan sengketa?', description: `Admin akan meninjau klaim dengan ${name} ini.`, label: 'Ajukan sengketa' }
+    return { title: 'Ajukan sengketa?', description: 'Admin akan meninjau klaim ini.', label: 'Ajukan sengketa' }
   }
-  const done = props.claim.remedy === 'replacement' ? 'mengirim ikan pengganti' : 'mengembalikan dana'
-  return { title: 'Tandai klaim selesai?', description: `Pastikan Anda sudah ${done}. Klaim ditutup dan pemenang diminta mengonfirmasi.`, label: 'Tandai selesai' }
+  const description =
+    props.claim.remedy === 'replacement'
+      ? 'Pastikan Anda sudah mengirim ikan pengganti. Klaim ditutup dan pemenang diminta mengonfirmasi.'
+      : 'Pastikan admin sudah memproses pengembalian dana ke pemenang. Klaim ditutup dan pemenang diminta mengonfirmasi.'
+  return {
+    title: 'Tandai klaim selesai?',
+    description,
+    label: 'Tandai selesai',
+  }
 })
 
 const open = computed({
@@ -89,7 +102,7 @@ const confirm = async () => {
       <span class="text-[12.5px] text-subtle-foreground">{{ remedy }}</span>
     </div>
     <p class="mt-1 text-[12.5px] text-muted-foreground">
-      Diajukan {{ formatDateTimeShort(claim.opened_at) }} oleh {{ claim.winner.name || 'pemenang' }}
+      Diajukan {{ formatDateTimeShort(claim.opened_at) }} oleh pemenang
     </p>
 
     <div v-if="claim.has_video" class="mt-2.5 grid gap-2">

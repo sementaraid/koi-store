@@ -16,7 +16,14 @@ const now = useNow()
 const { logout } = useAuth()
 
 const tab = computed(() => toBidTab(route.query.tab))
-const active = computed(() => (data.data.value ? activeBids(data.data.value.lots, now.value) : []))
+const active = computed(() => {
+  if (!data.data.value) return []
+  return [...activeBids(data.data.value.lots, now.value)].sort(
+    (a, b) =>
+      Number(b.position === 'outbid') - Number(a.position === 'outbid') ||
+      Date.parse(a.lot.end_time) - Date.parse(b.lot.end_time),
+  )
+})
 const lost = computed(() => (data.data.value ? lostBids(data.data.value.lots) : []))
 const won = computed(() =>
   [...(data.data.value?.won ?? [])].sort((a, b) => {
@@ -25,8 +32,18 @@ const won = computed(() =>
   }),
 )
 const counts = computed(() => bidCounts(active.value, won.value, lost.value))
-const numbers = computed(
+const lotNumbers = computed(
   () => new Map((data.data.value?.lots ?? []).map((row) => [row.lot_id, row.lot.lot_number])),
+)
+const due = computed(() => won.value.filter((lot) => lot.status === 'won'))
+const dueTotal = computed(() => due.value.reduce((total, lot) => total + (lot.final_price ?? 0), 0))
+const dueBy = computed(
+  () => due.value.map((lot) => lot.pay_by).filter((value): value is string => Boolean(value)).sort()[0] ?? null,
+)
+const wonGroups = computed(() =>
+  ['Perlu dibayar', 'Diproses', 'Selesai']
+    .map((label) => ({ label, lots: won.value.filter((lot) => wonGroupLabel(lot) === label) }))
+    .filter((group) => group.lots.length),
 )
 const pending = computed(() => data.status.value === 'idle' || data.status.value === 'pending')
 </script>
@@ -39,10 +56,17 @@ const pending = computed(() => data.status.value === 'idle' || data.status.value
       />
 
       <div class="min-w-0">
+        <NuxtLink
+          :to="ROUTES.account"
+          class="-ml-2 mb-1 inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-subtle-foreground md:hidden"
+        >
+          <IconsArrowLeft class="size-4" />
+          Akun
+        </NuxtLink>
         <div class="flex items-end justify-between gap-3">
           <div class="min-w-0">
             <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Bid Saya</h1>
-            <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Lot yang Anda ikuti, menangkan, dan yang lepas.</p>
+            <p class="mt-0.5 hidden text-sm text-subtle-foreground md:block">Lot yang Anda ikuti, menangkan, dan yang lepas.</p>
           </div>
           <Button as-child variant="outline" class="hidden h-10 shrink-0 rounded-full px-4 text-sm font-semibold md:flex">
             <NuxtLink :to="ROUTES.auctions">Cari lelang lain</NuxtLink>
@@ -67,27 +91,76 @@ const pending = computed(() => data.status.value === 'idle' || data.status.value
           <div v-if="active.length" class="mt-4 grid gap-2.5">
             <MoleculesActiveBidCard v-for="row in active" :key="row.lot_id" :row :now />
           </div>
-          <div v-else class="mt-4 rounded-2xl border border-border px-4 py-6 text-center text-[13.5px] text-subtle-foreground">
-            Belum ada bid aktif.
-            <NuxtLink :to="ROUTES.auctions" class="font-semibold text-primary hover:underline">Cari lot</NuxtLink>
+          <div v-else class="mt-4 rounded-2xl border border-dashed border-border px-4 py-8 text-center">
+            <b class="block text-[15px]">Belum ada bid aktif</b>
+            <p class="mt-1 text-[13px] text-subtle-foreground">Bid yang masih berjalan muncul di sini.</p>
+            <NuxtLink
+              :to="ROUTES.auctions"
+              class="mt-3 inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
+            >
+              Cari lot
+            </NuxtLink>
           </div>
         </template>
 
         <template v-else-if="tab === 'menang'">
-          <MoleculesPaymentBank :bank="data.data.value.bank" class="mt-4" />
+          <section v-if="due.length" aria-labelledby="due-title" class="mt-4 rounded-2xl border border-border p-4">
+            <h2 id="due-title" class="text-[15px] font-bold">Bayar {{ due.length }} lot sekaligus</h2>
+            <p class="mt-0.5 text-[12.5px] text-subtle-foreground">
+              Satu kali transfer untuk semua lot yang belum dibayar.
+              <template v-if="dueBy"> Batas bayar {{ formatDateTimeShort(dueBy) }}.</template>
+            </p>
 
-          <div v-if="won.length" class="mt-4 grid gap-2.5">
-            <MoleculesWonLotCard
-              v-for="lot in won"
-              :key="lot.id"
-              :lot
-              :number="numbers.get(lot.id) ?? null"
-              @refresh="data.refresh()"
+            <ul class="mt-3 grid gap-2">
+              <li v-for="lot in due" :key="lot.id" class="flex items-center gap-2.5">
+                <span class="size-9 shrink-0 overflow-hidden rounded-lg bg-pond">
+                  <AtomsKoiThumb :src="lot.product.thumbnail ?? undefined" :alt="wonLotTitle(lot)" />
+                </span>
+                <span class="min-w-0 flex-1 truncate text-[13px]">{{ wonLotTitle(lot) }}</span>
+                <b class="shrink-0 text-[13px] font-semibold tabular-nums">{{ formatPrice(lot.final_price ?? 0) }}</b>
+              </li>
+            </ul>
+
+            <div class="mt-3 flex items-center justify-between border-t border-border pt-3 text-[13px]">
+              <span class="text-muted-foreground">Jumlah tepat</span>
+              <b class="text-[15px] font-extrabold tabular-nums">{{ formatPrice(dueTotal) }}</b>
+            </div>
+
+            <MoleculesPaymentBank
+              :bank="data.data.value.bank"
+              :amount="dueTotal"
+              class="mt-3"
+              title="Transfer ke rekening"
+              note="Transfer sesuai jumlah tepat, lalu unggah bukti di kartu tiap lot."
             />
+          </section>
+
+          <div v-if="won.length" class="mt-5 grid gap-5">
+            <section v-for="group in wonGroups" :key="group.label">
+              <h2 class="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.02em] text-muted-foreground">
+                {{ group.label }} · {{ group.lots.length }}
+              </h2>
+              <div class="grid gap-2.5">
+                <MoleculesWonLotCard
+                  v-for="lot in group.lots"
+                  :key="lot.id"
+                  :lot
+                  :number="lotNumbers.get(lot.id) ?? null"
+                  :now
+                  @refresh="data.refresh()"
+                />
+              </div>
+            </section>
           </div>
-          <div v-else class="mt-4 rounded-2xl border border-border px-4 py-6 text-center text-[13.5px] text-subtle-foreground">
-            Belum ada lot yang dimenangkan.
-            <NuxtLink :to="ROUTES.auctions" class="font-semibold text-primary hover:underline">Ikuti lelang</NuxtLink>
+          <div v-else class="mt-4 rounded-2xl border border-dashed border-border px-4 py-8 text-center">
+            <b class="block text-[15px]">Belum ada lot yang dimenangkan</b>
+            <p class="mt-1 text-[13px] text-subtle-foreground">Lot yang Anda menangkan muncul di sini, lengkap dengan status dan nama peternaknya.</p>
+            <NuxtLink
+              :to="ROUTES.auctions"
+              class="mt-3 inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
+            >
+              Ikuti lelang
+            </NuxtLink>
           </div>
         </template>
 
@@ -106,7 +179,7 @@ const pending = computed(() => data.status.value === 'idle' || data.status.value
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-semibold">{{ row.lot.title ?? row.lot.variety ?? 'Lot' }}</span>
                 <span class="block truncate text-[12px] text-muted-foreground">
-                  Lot {{ String(row.lot.lot_number).padStart(2, '0') }}
+                  {{ bidLotNumberLabel(row.lot.lot_number) }}
                   <template v-if="row.lot.auction.seller"> · {{ row.lot.auction.seller.name }}</template>
                 </span>
               </span>
@@ -119,9 +192,13 @@ const pending = computed(() => data.status.value === 'idle' || data.status.value
               </span>
             </NuxtLink>
           </div>
-          <div v-else class="mt-4 rounded-2xl border border-border px-4 py-6 text-center text-[13.5px] text-subtle-foreground">
-            Tidak ada lot yang lepas.
-          </div>
+          <MoleculesFarmEmptyState
+            v-else
+            title="Belum ada lot yang lepas"
+            body="Lot yang Anda bid tapi dimenangkan orang lain akan muncul di sini, lengkap dengan harga akhirnya."
+            cta="Cari lelang yang sedang live"
+            :to="ROUTES.auctions"
+          />
         </template>
 
         <Button as-child variant="outline" class="mt-4 h-[46px] w-full rounded-full text-sm font-semibold md:hidden">

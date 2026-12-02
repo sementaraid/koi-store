@@ -16,9 +16,9 @@ defineProps<{ title: string; lede: string; trust?: boolean; wide?: boolean }>()
 
       <p class="mt-4 text-center text-[13px] text-muted-foreground">
         Dengan melanjutkan, Anda menyetujui
-        <NuxtLink :to="ROUTES.terms" class="text-subtle-foreground underline">Syarat lelang</NuxtLink>
+        <span class="text-subtle-foreground">Syarat lelang</span>
         dan
-        <NuxtLink :to="ROUTES.privacy" class="text-subtle-foreground underline">Kebijakan privasi</NuxtLink>.
+        <span class="text-subtle-foreground">Kebijakan privasi</span>.
       </p>
     </div>
 
@@ -27,7 +27,7 @@ defineProps<{ title: string; lede: string; trust?: boolean; wide?: boolean }>()
       class="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-border py-[22px] text-[13px] text-muted-foreground"
     >
       <span class="flex items-center gap-1.5"><IconsLock class="size-[18px] text-primary" /> Dana ditahan rekening bersama</span>
-      <span class="flex items-center gap-1.5"><IconsShield class="size-[18px] text-primary" /> Breeder terverifikasi</span>
+      <span class="flex items-center gap-1.5"><IconsShield class="size-[18px] text-primary" /> Breeder terdaftar</span>
       <span class="flex items-center gap-1.5"><IconsTruck class="size-[18px] text-primary" /> Garansi ikan tiba hidup</span>
     </div>
   </div>

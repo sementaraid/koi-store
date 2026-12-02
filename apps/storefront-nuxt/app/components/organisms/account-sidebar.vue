@@ -9,7 +9,7 @@ const name = computed(() => (customer.value ? accountName(customer.value) : ''))
 const initials = computed(() => (customer.value ? accountInitials(customer.value) : ''))
 const caption = computed(() =>
   props.farm
-    ? 'Farm terverifikasi'
+    ? 'Peternak'
     : ['Pembeli', customer.value ? primaryAddress(customer.value)?.city : null].filter(Boolean).join(' · '),
 )
 const member = useMemberToken()
@@ -51,7 +51,7 @@ const badge = useActiveBidCount()
           {{ item.label }}
           <span
             v-if="item.icon === 'gavel' && badge"
-            class="ml-auto rounded-full bg-live px-[6px] text-[11px] leading-[18px] font-bold text-white"
+            class="ml-auto rounded-full bg-live px-[7px] text-xs leading-[19px] font-bold text-white"
           >
             {{ badge }}
           </span>
@@ -75,6 +75,16 @@ const badge = useActiveBidCount()
       </nav>
 
       <hr class="mx-3 my-2.5 border-border" />
+
+      <NuxtLink
+        v-if="!showFarm"
+        :to="joinFarmItem.to"
+        class="flex h-10 items-center gap-3 rounded-full px-3 text-[14.5px] font-semibold text-primary transition-colors hover:bg-brand-soft"
+        exact-active-class="bg-brand-soft"
+      >
+        <AtomsMenuIcon :icon="joinFarmItem.icon" class="size-[18px]" />
+        {{ joinFarmItem.label }}
+      </NuxtLink>
 
       <button
         type="button"

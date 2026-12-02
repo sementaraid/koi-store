@@ -79,7 +79,10 @@ export const accountMenu = [
   { label: 'Pengaturan', to: ROUTES.settings, icon: 'gear' as const },
 ]
 
+export const joinFarmItem = { label: 'Daftar jadi farm', to: ROUTES.farm, icon: 'sprout' as const }
+
 export const farmMenu = [
   { label: 'Area peternak', to: ROUTES.farmHome, icon: 'sprout' as const },
   { label: 'Lot terjual', to: ROUTES.farmSold, icon: 'box' as const },
+  { label: 'Profil farm', to: ROUTES.farm, icon: 'sprout' as const },
 ]

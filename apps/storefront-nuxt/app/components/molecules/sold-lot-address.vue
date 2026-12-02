@@ -30,7 +30,7 @@ const show = async () => {
     </address>
     <button
       type="button"
-      class="mt-1 min-h-8 text-[12.5px] font-semibold text-primary hover:underline"
+      class="mt-1 min-h-11 text-[12.5px] font-semibold text-primary hover:underline md:min-h-8"
       @click="full = null"
     >
       Sembunyikan
@@ -38,18 +38,15 @@ const show = async () => {
   </div>
 
   <div v-else class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
-    <span class="flex items-center gap-1 text-subtle-foreground">
-      <IconsPin class="size-3.5" />
-      {{ maskedAddressLabel(address) }}
-    </span>
     <button
       type="button"
-      class="min-h-8 font-semibold text-primary hover:underline disabled:opacity-60"
+      class="flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-60 md:min-h-8"
       :disabled="busy"
       aria-label="Tampilkan alamat lengkap pemenang"
       @click="show"
     >
-      {{ busy ? 'Memuat…' : 'Lihat alamat lengkap' }}
+      <IconsPin class="size-3.5" />
+      {{ busy ? 'Memuat…' : 'Lihat alamat' }}
     </button>
     <span v-if="error" role="alert" class="basis-full text-live">{{ error }}</span>
   </div>

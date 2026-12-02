@@ -42,11 +42,20 @@ const currentStep = (status: string) => {
   return -1
 }
 
-export const wonSteps = (
-  lot: Pick<WonLotRow, 'status' | 'closed_at' | 'paid_at' | 'shipped_at' | 'delivered_at'>,
-): WonStep[] => {
+type WonStepsInput = Pick<
+  WonLotRow,
+  'status' | 'closed_at' | 'paid_at' | 'shipped_at' | 'delivered_at'
+> & {
+  // Optional so the farmer's SoldLot (which has no proof) can reuse the steps.
+  proof?: Pick<WonLotRow['proof'], 'status' | 'uploaded_at'> | null
+}
+
+export const wonSteps = (lot: WonStepsInput): WonStep[] => {
   const index = currentStep(lot.status)
-  const dates = [lot.closed_at, lot.paid_at, lot.shipped_at, lot.delivered_at]
+  // D-072 / US-109: while the transfer proof waits for the admin, the current
+  // "Dibayar" step shows when the winner uploaded it.
+  const proofUploadedAt = lot.proof?.status === 'pending' ? lot.proof.uploaded_at : null
+  const dates = [lot.closed_at, lot.paid_at ?? proofUploadedAt, lot.shipped_at, lot.delivered_at]
   return WON_STEPS.map((label, position) => ({
     label,
     date: dates[position],
@@ -54,7 +63,47 @@ export const wonSteps = (
   }))
 }
 
+// Ported from apps/storefront-koi/src/lib/helpers/claim.ts.
+export const claimStatusLabel = (status: string) => {
+  switch (status) {
+    case 'open':
+      return 'Menunggu tinjauan'
+    case 'approved':
+      return 'Disetujui'
+    case 'disputed':
+      return 'Disengketakan'
+    case 'rejected':
+      return 'Ditolak'
+    case 'resolved':
+      return 'Menunggu konfirmasi'
+    case 'confirmed':
+      return 'Selesai'
+    default:
+      return status
+  }
+}
+
+export const claimRemedyLabel = (remedy: string) => {
+  switch (remedy) {
+    case 'refund':
+      return 'Pengembalian dana'
+    case 'replacement':
+      return 'Ikan pengganti'
+    default:
+      return remedy
+  }
+}
+
+export const wonLotTitle = (lot: Pick<WonLotRow, 'product' | 'variety' | 'size_cm'>) => {
+  const label = lot.product.title ?? lot.variety ?? 'Lot'
+  return lot.size_cm ? `${label} · ${lot.size_cm} cm` : label
+}
+
+export const bidLotNumberLabel = (number?: number | null) =>
+  number ? `Lot ${String(number).padStart(2, '0')}` : 'Lot —'
+
 export const wonStatusLabel = (lot: WonLotRow) => {
+  if (lot.claim) return `Klaim ${claimStatusLabel(lot.claim.status).toLowerCase()}`
   if (lot.proof.status === 'pending') return 'Bukti dicek admin'
   if (lot.proof.status === 'rejected') return 'Bukti ditolak, unggah ulang'
   if (lot.status === 'won') return 'Menunggu pembayaran'

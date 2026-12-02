@@ -6,9 +6,9 @@ defineProps<{
   titleShort?: string
   subtitle?: string
   subtitleShort?: string
-  linkLabel: string
+  linkLabel?: string
   linkLabelShort?: string
-  to: RouteLocationRaw
+  to?: RouteLocationRaw
 }>()
 </script>
 
@@ -23,6 +23,7 @@ defineProps<{
       </p>
     </div>
     <NuxtLink
+      v-if="to && linkLabel"
       :to
       class="shrink-0 rounded-sm text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
     >

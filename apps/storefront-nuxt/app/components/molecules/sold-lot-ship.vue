@@ -57,7 +57,7 @@ const cancel = () => {
     @click="editing = true"
   >
     <IconsTruck class="size-4" />
-    Tandai dikirim
+    Input resi
   </Button>
 
   <form v-else class="grid gap-3 rounded-xl border border-border p-3" novalidate @submit.prevent="submit">

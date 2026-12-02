@@ -56,6 +56,14 @@ const dirty = computed(
 
 const pending = computed(() => status.value === 'idle' || status.value === 'pending')
 
+const cancel = () => {
+  Object.assign(form, saved)
+  touched.clear()
+  submitted.value = false
+  saveMessage.value = ''
+  saveFailed.value = false
+}
+
 const save = async () => {
   if (saving.value) return
   submitted.value = true
@@ -120,7 +128,7 @@ const sendReset = async () => {
 
       <div class="min-w-0">
         <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Pengaturan</h1>
-        <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Data akun dan keamanan Anda.</p>
+        <p class="mt-0.5 text-sm text-subtle-foreground">Profil dan keamanan akun.</p>
 
         <div v-if="pending && !customer" aria-busy="true" aria-label="Memuat pengaturan" class="mt-5 grid gap-3">
           <Skeleton class="h-4 w-24" />
@@ -136,13 +144,21 @@ const sendReset = async () => {
         />
 
         <template v-else>
-          <section aria-labelledby="settings-profile" class="mt-6">
-            <p class="text-[11.5px] font-bold tracking-[0.08em] text-subtle-foreground uppercase">Data akun</p>
-            <h2 id="settings-profile" class="mt-1 text-[19px] font-extrabold tracking-[-0.02em]">Profil Anda</h2>
-            <p class="mt-1 text-[13.5px] text-subtle-foreground">Dipakai untuk pesanan, pengiriman, dan konfirmasi lelang.</p>
+          <section aria-labelledby="settings-profile" class="mt-5 rounded-2xl border border-border p-4 md:p-6">
+            <h2 id="settings-profile" class="text-lg font-extrabold tracking-[-0.02em]">Profil</h2>
+            <p class="mt-1 text-sm text-subtle-foreground">
+              Nama Anda tampil disamarkan di riwayat bid, misalnya Bud***x7.
+            </p>
 
-            <form class="mt-4 grid gap-3.5" style="max-width: 40rem" novalidate @submit.prevent="save">
-              <div class="grid grid-cols-2 gap-3">
+            <form class="mt-4 grid max-w-xl gap-3.5" novalidate @submit.prevent="save">
+              <span
+                aria-hidden="true"
+                class="grid size-14 place-items-center rounded-full bg-brand-soft text-lg font-bold text-primary"
+              >
+                {{ accountInitials(customer) }}
+              </span>
+
+              <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                 <MoleculesFormField
                   id="settings-first-name"
                   v-model="form.firstName"
@@ -163,52 +179,60 @@ const sendReset = async () => {
               <MoleculesFormField
                 id="settings-phone"
                 v-model="form.phone"
-                label="Telepon"
+                label="WhatsApp"
                 type="tel"
                 autocomplete="tel"
+                inputmode="tel"
                 :error="errors.phone"
                 @blur="touched.add('phone')"
               />
 
               <div class="grid gap-1.5">
-                <span class="text-[13.5px] font-semibold">Email</span>
+                <span class="text-sm font-semibold">Email</span>
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-[15px] break-all">{{ customer.email }}</span>
-                  <span class="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] font-semibold text-primary">
+                  <span class="text-base break-all">{{ customer.email }}</span>
+                  <span class="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-primary">
                     <IconsLock class="size-3" />
                     Identitas akun
                   </span>
                 </div>
-                <p class="text-[12.5px] text-muted-foreground">Email tidak bisa diubah di sini.</p>
+                <p class="text-xs text-muted-foreground">Email tidak bisa diubah di sini.</p>
               </div>
 
               <p
                 v-if="saveMessage"
                 role="status"
-                class="rounded-xl px-3 py-2 text-[13px]"
+                class="rounded-xl px-3 py-2 text-sm"
                 :class="saveFailed ? 'bg-live-soft text-live' : 'bg-success-soft text-success'"
               >
                 {{ saveMessage }}
               </p>
 
-              <div>
+              <div class="flex flex-col gap-2 md:flex-row-reverse md:justify-start">
                 <Button
                   type="submit"
-                  class="h-[46px] w-full rounded-full text-sm font-semibold md:h-10 md:w-auto md:px-5"
+                  class="h-11 w-full rounded-full text-sm font-semibold md:w-auto md:px-5"
                   :disabled="saving || !dirty"
                 >
                   {{ saving ? 'Menyimpan…' : 'Simpan perubahan' }}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  class="h-11 w-full rounded-full text-sm font-semibold md:w-auto md:px-5"
+                  :disabled="saving || !dirty"
+                  @click="cancel"
+                >
+                  Batal
                 </Button>
               </div>
             </form>
           </section>
 
-          <hr class="my-8 border-border" />
-
-          <section aria-labelledby="settings-password">
-            <p class="text-[11.5px] font-bold tracking-[0.08em] text-subtle-foreground uppercase">Sandi</p>
-            <h2 id="settings-password" class="mt-1 text-[19px] font-extrabold tracking-[-0.02em]">Ganti sandi</h2>
-            <p class="mt-1 max-w-lg text-[13.5px] text-subtle-foreground">
+          <section aria-labelledby="settings-password" class="mt-4 rounded-2xl border border-border p-4 md:p-6">
+            <h2 id="settings-password" class="text-lg font-extrabold tracking-[-0.02em]">Keamanan</h2>
+            <h3 class="mt-3 text-sm font-semibold">Kata sandi</h3>
+            <p class="mt-1 max-w-lg text-sm text-subtle-foreground">
               Kami kirim tautan ke <b class="font-semibold text-foreground">{{ customer.email }}</b>. Buka tautan itu
               untuk memasang sandi baru.
             </p>
@@ -216,7 +240,7 @@ const sendReset = async () => {
             <p
               v-if="resetMessage"
               role="status"
-              class="mt-3 max-w-xl rounded-xl px-3 py-2 text-[13px]"
+              class="mt-3 max-w-xl rounded-xl px-3 py-2 text-sm"
               :class="resetFailed ? 'bg-live-soft text-live' : 'bg-success-soft text-success'"
             >
               {{ resetMessage }}
@@ -224,7 +248,7 @@ const sendReset = async () => {
 
             <Button
               variant="outline"
-              class="mt-4 h-[46px] w-full rounded-full text-sm font-semibold md:h-10 md:w-auto md:px-5"
+              class="mt-4 h-11 w-full rounded-full text-sm font-semibold md:w-auto md:px-5"
               :disabled="sendingReset"
               @click="sendReset"
             >

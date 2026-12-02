@@ -5,6 +5,7 @@ import type {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createAuctionWorkflow } from "../../../workflows/create-auction"
 import { NO_CERTIFICATE_ISSUER } from "../../../utils/koi-lot-fields"
+import { SOLD_LOT_STATUSES } from "../sold-lots/validators"
 import type {
   VendorCreateAuctionType,
   VendorGetAuctionsParamsType,
@@ -59,8 +60,31 @@ export type VendorAuction = {
 }
 
 export type VendorAuctionResponse = { auction: VendorAuction }
+
+// v5 BE-1: one lot as the list row shows it (variety chip, thumbnail).
+export type VendorAuctionLotPreview = {
+  id: string
+  variety: string | null
+  thumbnail: string | null
+}
+
+// v5 BE-1: per-auction summary for the Farmer area list. Cancelled lots are
+// left out of the price and the bid count, as on the public lot page (D-050);
+// removed bids never count (US-072).
+export type VendorAuctionListSummary = {
+  lot_count: number
+  // Every lot, oldest first.
+  lot_previews: VendorAuctionLotPreview[]
+  // Highest current_price over the non-cancelled lots; null with none.
+  max_current_price: number | null
+  // Lots won and later (D-035) / lots closed without a winner.
+  sold_lot_count: number
+  unsold_lot_count: number
+  bid_count: number
+}
+
 export type VendorAuctionsResponse = {
-  auctions: (VendorAuction & { lot_count: number })[]
+  auctions: (VendorAuction & VendorAuctionListSummary)[]
   count: number
   limit: number
   offset: number
@@ -184,6 +208,47 @@ export const toVendorAuction = (
   live_stream_url: (auction.live_stream_url as string | null) ?? null,
 })
 
+type ListLot = {
+  id: string
+  created_at: Date | string
+  status: string
+  variety?: string | null
+  current_price: number
+  product?: { thumbnail?: string | null } | null
+  bids?: { removed_at: Date | string | null }[] | null
+}
+
+const SOLD = new Set<string>(SOLD_LOT_STATUSES)
+
+const toListSummary = (rows: unknown[]): VendorAuctionListSummary => {
+  const lots = (rows as ListLot[])
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+        a.id.localeCompare(b.id)
+    )
+  const live = lots.filter((lot) => lot.status !== "cancelled")
+  return {
+    lot_count: lots.length,
+    lot_previews: lots.map((lot) => ({
+      id: lot.id,
+      variety: lot.variety ?? null,
+      thumbnail: lot.product?.thumbnail ?? null,
+    })),
+    max_current_price: live.length
+      ? Math.max(...live.map((lot) => Number(lot.current_price)))
+      : null,
+    sold_lot_count: lots.filter((lot) => SOLD.has(lot.status)).length,
+    unsold_lot_count: lots.filter((lot) => lot.status === "unsold").length,
+    bid_count: live.reduce(
+      (sum, lot) =>
+        sum + (lot.bids ?? []).filter((bid) => bid.removed_at == null).length,
+      0
+    ),
+  }
+}
+
 // AC6/AC7: the list carries the stored fee and extend-window snapshots so the
 // Farmer area shows what each auction was priced at. Scoped to the caller's
 // seller from `req.seller_context` (D-003).
@@ -198,7 +263,19 @@ export const GET = async (
 
   const { data, metadata } = await query.graph({
     entity: "auction",
-    fields: [...AUCTION_FIELDS, "lots.id"],
+    // One query for the page: lots, their product thumbnail and bids ride
+    // along, no call per auction.
+    fields: [
+      ...AUCTION_FIELDS,
+      "lots.id",
+      "lots.created_at",
+      "lots.status",
+      "lots.variety",
+      "lots.current_price",
+      "lots.product.thumbnail",
+      "lots.bids.id",
+      "lots.bids.removed_at",
+    ],
     filters: {
       seller_id: req.seller_context!.seller_id,
       ...(status ? { status } : {}),
@@ -209,7 +286,7 @@ export const GET = async (
   res.json({
     auctions: data.map((auction) => ({
       ...toVendorAuction(auction),
-      lot_count: auction.lots?.length ?? 0,
+      ...toListSummary(auction.lots ?? []),
     })),
     count: metadata?.count ?? 0,
     limit,

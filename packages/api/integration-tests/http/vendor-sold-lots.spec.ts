@@ -445,6 +445,135 @@ medusaIntegrationTestRunner({
           )
         ).toEqual(400)
       })
+
+      // v5 BE-2: status and auction filters, and `count` follows them.
+      it("filters by status (one or many) and auction_id, with a matching count", async () => {
+        const farmerA = await registerFarm()
+        const farmerB = await registerFarm()
+        const w = await winner([])
+        const prod = await p("f")
+        const a1 = await auction(farmerA.seller.id)
+        const a2 = await auction(farmerA.seller.id)
+        const aB = await auction(farmerB.seller.id)
+        const won = await lot({ auctionId: a1, productId: prod.id, status: "won", winnerCustomerId: w.id })
+        const paid = await lot({ auctionId: a1, productId: prod.id, status: "paid", winnerCustomerId: w.id })
+        const shipped = await lot({ auctionId: a2, productId: prod.id, status: "shipped", winnerCustomerId: w.id })
+        await lot({ auctionId: aB, productId: prod.id, status: "paid", winnerCustomerId: w.id })
+        const get = (qs: string) =>
+          api.get(`/vendor/sold-lots?${qs}`, { headers: farmerA.vendor })
+        const ids = (data: { lots: { id: string }[] }) =>
+          data.lots.map((l) => l.id).sort()
+
+        const one = await get("status=paid")
+        expect(one.data.count).toEqual(1)
+        expect(ids(one.data)).toEqual([paid])
+
+        const many = await get("status[]=won&status[]=shipped")
+        expect(many.data.count).toEqual(2)
+        expect(ids(many.data)).toEqual([won, shipped].sort())
+
+        const byAuction = await get(`auction_id=${a1}`)
+        expect(byAuction.data.count).toEqual(2)
+        expect(ids(byAuction.data)).toEqual([won, paid].sort())
+
+        const both = await get(`auction_id=${a1}&status=won`)
+        expect(both.data.count).toEqual(1)
+        expect(ids(both.data)).toEqual([won])
+
+        // Another seller's auction lists nothing.
+        const foreign = await get(`auction_id=${aB}`)
+        expect(foreign.data).toMatchObject({ count: 0, lots: [] })
+
+        // Not a sold-lot status: 400.
+        expect(await statusOf(get("status=open"))).toEqual(400)
+      })
+    })
+
+    // v5 BE-1: the farmer's auction list carries a per-auction summary.
+    describe("auctions list summary", () => {
+      it("returns lot previews, max price, sold/unsold counts and bid count per auction", async () => {
+        const { seller, vendor } = await registerFarm()
+        const w = await winner([])
+        const p1 = await p("s1")
+        const p2 = await p("s2")
+        const a = await auction(seller.id)
+        const mk = (
+          productId: string,
+          status: LotStatus,
+          variety: string | null,
+          current_price: number
+        ) =>
+          auctions()
+            .createLots([
+              {
+                auction_id: a,
+                product_id: productId,
+                ob: 1_000_000,
+                kb: 100_000,
+                current_price,
+                end_time: new Date(Date.now() - 60_000),
+                status,
+                variety,
+                winner_customer_id: status === "won" ? w.id : null,
+                final_price: status === "won" ? current_price : null,
+              },
+            ])
+            .then(([row]) => row.id)
+        const sold = await mk(p1.id, "won", "Kohaku", 2_500_000)
+        const unsold = await mk(p2.id, "unsold", "Sanke", 1_000_000)
+        // D-050: a cancelled lot's price and bids are not counted.
+        const cancelled = await mk(p2.id, "cancelled", null, 9_000_000)
+        await auctions().createBids([
+          { lot_id: sold, customer_id: "cus_a", amount: 2_000_000, source: "web" },
+          { lot_id: sold, customer_id: "cus_b", amount: 2_500_000, source: "web" },
+          { lot_id: cancelled, customer_id: "cus_c", amount: 9_000_000, source: "web" },
+        ])
+        // US-072: a removed bid never counts.
+        await auctions().createBids([
+          {
+            lot_id: sold,
+            customer_id: "cus_d",
+            amount: 2_600_000,
+            source: "web",
+            removed_at: new Date(),
+            removed_by: "user_admin",
+            removed_reason: "test",
+          },
+        ])
+        const empty = await auction(seller.id, "draft")
+
+        const res = await api.get("/vendor/auctions", { headers: vendor })
+        expect(res.status).toEqual(200)
+        const row = res.data.auctions.find((x: { id: string }) => x.id === a)
+        expect(row).toMatchObject({
+          id: a,
+          status: "closed",
+          lot_count: 3,
+          max_current_price: 2_500_000,
+          sold_lot_count: 1,
+          unsold_lot_count: 1,
+          bid_count: 2,
+        })
+        expect(row.lot_previews).toEqual(
+          expect.arrayContaining([
+            { id: sold, variety: "Kohaku", thumbnail: p1.thumbnail },
+            { id: unsold, variety: "Sanke", thumbnail: p2.thumbnail },
+            { id: cancelled, variety: null, thumbnail: p2.thumbnail },
+          ])
+        )
+        expect(row.lot_previews).toHaveLength(3)
+
+        expect(
+          res.data.auctions.find((x: { id: string }) => x.id === empty)
+        ).toMatchObject({
+          lot_count: 0,
+          lot_previews: [],
+          max_current_price: null,
+          sold_lot_count: 0,
+          unsold_lot_count: 0,
+          bid_count: 0,
+        })
+      })
     })
 
     describe("address reveal", () => {

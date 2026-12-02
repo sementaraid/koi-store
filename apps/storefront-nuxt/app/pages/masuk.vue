@@ -82,7 +82,13 @@ const submit = async () => {
         label="Kata sandi"
         autocomplete="current-password"
         :error="errors.password"
-      />
+      >
+        <template #action>
+          <NuxtLink :to="ROUTES.forgotPassword" class="-my-3.5 py-3.5 text-[13px] font-semibold text-primary hover:underline">
+            Lupa kata sandi?
+          </NuxtLink>
+        </template>
+      </MoleculesPasswordField>
 
       <label class="mt-1 flex items-start gap-2.5 text-[13px] text-subtle-foreground">
         <Checkbox

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { Button } from '@sementaraid/vue/button'
 import { Skeleton } from '@sementaraid/vue/skeleton'
+import type { ReviewTab } from '~/utils/reviews'
 
 useSeoMeta({ title: `Ulasan · ${SITE_NAME}`, robots: 'noindex, nofollow' })
 
@@ -12,11 +14,20 @@ if (!token.value) {
 const data = useReviews()
 const { logout } = useAuth()
 
+const tab = ref<ReviewTab>('pending')
+// "Nanti saja" hides the form for this session only; nothing is stored.
+const dismissed = ref<string[]>([])
+
 const won = computed(() => data.data.value?.won ?? [])
-const rateable = computed(() => rateableLots(won.value))
+const pendingLots = computed(() => rateableLots(won.value).filter((lot) => !dismissed.value.includes(lot.id)))
 const reviews = computed(() => reviewedLots(won.value))
+const counts = computed(() => ({ pending: pendingLots.value.length, done: reviews.value.length }))
 
 const pending = computed(() => data.status.value === 'idle' || data.status.value === 'pending')
+
+const dismiss = (id: string) => {
+  if (!dismissed.value.includes(id)) dismissed.value.push(id)
+}
 
 const refreshAll = async () => {
   await Promise.all([data.refresh(), refreshNuxtData('my-bids'), refreshNuxtData('account-summary')])
@@ -31,14 +42,20 @@ const refreshAll = async () => {
       />
 
       <div class="min-w-0">
+        <NuxtLink
+          :to="ROUTES.account"
+          class="-ml-2 mb-1 inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-subtle-foreground md:hidden"
+        >
+          <IconsArrowLeft class="size-4" />
+          Akun
+        </NuxtLink>
         <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Ulasan</h1>
-        <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Penilaian Anda untuk farm yang mengirim koi.</p>
+        <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Ulasan Anda membantu pembeli lain memilih farm terpercaya.</p>
 
-        <div v-if="pending && !data.data.value" aria-busy="true" aria-label="Memuat ulasan" class="mt-6">
-          <Skeleton class="h-[26px] w-40" />
-          <Skeleton class="mt-2.5 h-[247px] rounded-2xl" />
-          <Skeleton class="mt-7 h-[26px] w-36" />
-          <Skeleton class="mt-2.5 h-[93px] rounded-2xl" />
+        <MoleculesReviewTabs :tab :counts @select="tab = $event" />
+
+        <div v-if="pending && !data.data.value" aria-busy="true" aria-label="Memuat ulasan" class="mt-4 grid gap-2.5">
+          <Skeleton v-for="n in 2" :key="n" class="h-[247px] rounded-2xl" />
         </div>
 
         <MoleculesStatePanel
@@ -49,31 +66,69 @@ const refreshAll = async () => {
           @retry="data.refresh()"
         />
 
+        <template v-else-if="tab === 'pending'">
+          <div v-if="pendingLots.length" class="mt-4 grid gap-2.5">
+            <MoleculesLotRatingForm
+              v-for="lot in pendingLots"
+              :key="lot.id"
+              :lot
+              @done="refreshAll"
+            >
+              <template #cancel>
+                <Button
+                  type="button"
+                  variant="outline"
+                  class="h-11 flex-1 rounded-full text-sm font-semibold md:flex-none md:px-4"
+                  @click="dismiss(lot.id)"
+                >
+                  Nanti saja
+                </Button>
+              </template>
+            </MoleculesLotRatingForm>
+          </div>
+
+          <div
+            v-else
+            class="mt-4 rounded-2xl border border-dashed border-border px-4 py-8 text-center"
+          >
+            <b class="block text-[15px]">Tidak ada lot menunggu ulasan</b>
+            <p class="mt-1 text-[13px] text-subtle-foreground">
+              Lot yang sudah dikirim atau diterima muncul di sini untuk dinilai.
+            </p>
+            <NuxtLink
+              :to="ROUTES.myBids"
+              class="mt-3 inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
+            >
+              Ke Bid Saya
+            </NuxtLink>
+          </div>
+
+          <div
+            v-if="pendingLots.length"
+            class="mt-4 flex gap-2.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[12.5px] leading-relaxed text-subtle-foreground"
+          >
+            <IconsInfo class="mt-0.5 size-4 shrink-0 text-primary" />
+            <p>
+              Klaim DOA tidak memengaruhi hak Anda menulis ulasan.
+              Ulasan tampil dengan nama depan Anda.
+            </p>
+          </div>
+        </template>
+
         <template v-else>
-          <section v-if="rateable.length" aria-labelledby="reviews-pending" class="mt-6">
-            <h2 id="reviews-pending" class="text-[17px] font-bold tracking-[-0.01em]">
-              Belum dinilai
-              <span class="text-[13px] font-semibold text-muted-foreground">{{ rateable.length }}</span>
-            </h2>
-            <div class="mt-2.5 grid gap-2.5">
-              <MoleculesLotRatingForm
-                v-for="lot in rateable"
-                :key="lot.id"
-                :lot
-                @done="refreshAll"
-              />
-            </div>
-          </section>
-
-          <section aria-labelledby="reviews-done" class="mt-7">
-            <h2 id="reviews-done" class="text-[17px] font-bold tracking-[-0.01em]">Ulasan Anda</h2>
-
-            <div v-if="reviews.length" class="mt-2.5 grid gap-2.5">
-              <article v-for="lot in reviews" :key="lot.id" class="min-w-0 rounded-2xl border border-border p-4">
+          <div v-if="reviews.length" class="mt-4 grid gap-2.5">
+            <article
+              v-for="lot in reviews"
+              :key="lot.id"
+              class="flex items-start gap-3 rounded-2xl border border-border p-4"
+            >
+              <span class="size-14 shrink-0 overflow-hidden rounded-xl bg-pond">
+                <AtomsKoiThumb :src="lot.product.thumbnail ?? undefined" :alt="wonLotTitle(lot)" />
+              </span>
+              <div class="min-w-0 flex-1">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <MoleculesStarRating :model-value="lot.rating?.stars ?? 0" size="sm" />
-                    <h3 class="mt-1 truncate text-[15px] font-bold">{{ lot.product.title ?? 'Lot' }}</h3>
+                    <h3 class="truncate text-[15px] font-bold">{{ wonLotTitle(lot) }}</h3>
                     <p class="truncate text-[12.5px] text-muted-foreground">
                       {{ lot.seller.name }}
                       <template v-if="lot.rating?.created_at"> · {{ formatDateTimeShort(lot.rating.created_at) }}</template>
@@ -83,23 +138,34 @@ const refreshAll = async () => {
                     Terkirim
                   </span>
                 </div>
-                <p v-if="lot.rating?.comment" class="mt-2 text-[13.5px] leading-relaxed whitespace-pre-line text-subtle-foreground">
+                <div class="mt-2">
+                  <MoleculesStarRating :model-value="lot.rating?.stars ?? 0" size="sm" />
+                </div>
+                <p
+                  v-if="lot.rating?.comment"
+                  class="mt-2 text-[13.5px] leading-relaxed whitespace-pre-line text-subtle-foreground"
+                >
                   {{ lot.rating.comment }}
                 </p>
-              </article>
-            </div>
+              </div>
+            </article>
+          </div>
 
-            <div
-              v-else
-              class="mt-2.5 rounded-2xl border border-border px-4 py-6 text-center text-[13.5px] text-subtle-foreground"
+          <div
+            v-else
+            class="mt-4 rounded-2xl border border-dashed border-border px-4 py-8 text-center"
+          >
+            <b class="block text-[15px]">Belum ada ulasan</b>
+            <p class="mt-1 text-[13px] text-subtle-foreground">
+              Setelah koi tiba, nilai farm dari halaman Bid Saya.
+            </p>
+            <NuxtLink
+              :to="ROUTES.myBids"
+              class="mt-3 inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
             >
-              <template v-if="rateable.length">Belum ada ulasan. Nilai farm dari kartu di atas setelah koi tiba.</template>
-              <template v-else>
-                Belum ada ulasan. Setelah koi tiba, nilai farm dari halaman
-                <NuxtLink :to="ROUTES.myBids" class="font-semibold text-primary hover:underline">Bid Saya</NuxtLink>.
-              </template>
-            </div>
-          </section>
+              Ke Bid Saya
+            </NuxtLink>
+          </div>
         </template>
       </div>
     </div>

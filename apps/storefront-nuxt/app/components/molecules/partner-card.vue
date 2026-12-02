@@ -9,9 +9,8 @@ const initials = computed(() => initialsOf(props.partner.name))
 </script>
 
 <template>
-  <NuxtLink
-    :to="partnerHref(partner.handle)"
-    class="flex h-full flex-col gap-3 rounded-2xl border border-border p-4 transition-colors hover:border-primary/40 hover:bg-surface-soft/60"
+  <div
+    class="flex h-full flex-col gap-3 rounded-2xl border border-border p-4"
   >
     <div class="flex items-center gap-3">
       <span
@@ -53,12 +52,11 @@ const initials = computed(() => initialsOf(props.partner.name))
       {{ partner.speciality ?? 'Spesialisasi belum diisi.' }}
     </p>
 
-    <div class="mt-auto flex items-center justify-between gap-2 text-[13px]">
-      <span class="font-semibold text-primary">Lihat farm →</span>
+    <div class="mt-auto flex items-center justify-end gap-2 text-[13px]">
       <span v-if="liveLots" class="inline-flex items-center gap-1.5 font-semibold text-live">
         <IconsPulse />
         {{ liveLots }} lot live
       </span>
     </div>
-  </NuxtLink>
+  </div>
 </template>

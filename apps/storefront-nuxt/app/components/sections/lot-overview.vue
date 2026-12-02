@@ -18,9 +18,7 @@ const standing = computed(() => props.detail.standing.value)
       {{ name }}
     </h1>
     <p v-if="lot.auction.seller" class="mt-1 flex items-center gap-[5px] text-[13px] text-subtle-foreground md:mt-1.5 md:text-sm">
-      <NuxtLink :to="partnerHref(lot.auction.seller.handle)" class="hover:text-foreground hover:underline">
-        {{ lot.auction.seller.name }}
-      </NuxtLink>
+      <span>{{ lot.auction.seller.name }}</span>
       <IconsVerified class="size-[13px] md:size-3.5" />
       <template v-if="lot.age || lot.sex">· {{ [lot.age, lot.sex].filter(Boolean).join(' · ') }}</template>
     </p>

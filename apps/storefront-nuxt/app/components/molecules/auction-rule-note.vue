@@ -13,7 +13,6 @@ defineProps<{ minutes: number }>()
         Bid di {{ minutes }} menit terakhir akan memperpanjang waktu lot {{ minutes }} menit, jadi semua
         penawar punya kesempatan yang sama.
       </span>
-      <NuxtLink :to="ROUTES.guide" class="ml-1 hidden font-semibold underline md:inline">Aturan lelang</NuxtLink>
     </p>
   </div>
 </template>

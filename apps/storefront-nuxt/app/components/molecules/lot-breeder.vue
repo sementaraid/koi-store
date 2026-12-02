@@ -6,9 +6,6 @@ defineProps<{ seller: { name: string; handle: string } }>()
   <section aria-labelledby="lot-breeder">
     <div class="mb-2.5 flex items-center justify-between">
       <h2 id="lot-breeder" class="text-[16.5px] font-bold tracking-[-0.01em] md:text-[15px]">Breeder</h2>
-      <NuxtLink :to="partnerHref(seller.handle)" class="text-[13px] font-semibold text-primary hover:underline">
-        Profil
-      </NuxtLink>
     </div>
     <div class="flex items-center gap-2.5 rounded-[14px] border border-border p-3.5 md:rounded-[18px] md:px-5 md:py-[18px]">
       <span class="grid size-[46px] shrink-0 place-items-center rounded-xl bg-brand-soft text-primary md:size-[52px] md:rounded-[14px]">

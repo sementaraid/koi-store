@@ -10,9 +10,9 @@ const nameError = (value: string, label: string) => {
 
 const phoneError = (value: string) => {
   const text = value.trim()
-  if (!text) return 'Masukkan nomor telepon'
-  if (text.length > 20) return 'Nomor telepon maksimal 20 digit'
-  return /^[+\d][\d\s-]*$/.test(text) ? undefined : 'Nomor telepon hanya boleh berisi angka'
+  if (!text) return 'Masukkan nomor WhatsApp'
+  if (text.length > 20) return 'Nomor WhatsApp maksimal 20 digit'
+  return /^[+\d][\d\s-]*$/.test(text) ? undefined : 'Nomor WhatsApp hanya boleh berisi angka'
 }
 
 export const validateProfile = (input: ProfileInput): ProfileErrors =>

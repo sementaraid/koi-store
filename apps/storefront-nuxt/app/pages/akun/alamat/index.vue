@@ -21,6 +21,8 @@ const editing = ref<AddressRecord | null>(null)
 const deleting = ref<AddressRecord | null>(null)
 const deleteBusy = ref(false)
 const deleteError = ref('')
+const defaultBusy = ref('')
+const defaultError = ref('')
 
 const customer = computed(() => data.data.value?.customer ?? null)
 const addresses = computed(() => data.data.value?.addresses ?? [])
@@ -39,19 +41,7 @@ const openEdit = (address: AddressRecord) => {
 }
 
 const save = async (input: AddressInput): Promise<string | null> => {
-  const payload = {
-    address_name: input.name.trim() || undefined,
-    first_name: input.firstName.trim(),
-    last_name: input.lastName.trim(),
-    address_1: input.address1.trim(),
-    city: input.city.trim(),
-    province: input.province.trim(),
-    postal_code: input.postalCode.trim(),
-    country_code: 'id',
-    phone: input.phone.trim(),
-    is_default_shipping: input.isDefault,
-    is_default_billing: input.isDefault,
-  }
+  const payload = addressToPayload(input)
 
   try {
     if (editing.value) {
@@ -66,6 +56,24 @@ const save = async (input: AddressInput): Promise<string | null> => {
     return null
   } catch {
     return 'Gagal menyimpan alamat. Periksa kembali data Anda.'
+  }
+}
+
+const makeDefault = async (address: AddressRecord) => {
+  if (defaultBusy.value) return
+  defaultBusy.value = address.id
+  defaultError.value = ''
+  try {
+    await sdk.store.customers.me.addresses.$addressId.mutate({
+      $addressId: address.id,
+      is_default_shipping: true,
+      is_default_billing: true,
+    } as never)
+    await refreshAll()
+  } catch {
+    defaultError.value = 'Gagal menjadikan alamat utama. Coba lagi.'
+  } finally {
+    defaultBusy.value = ''
   }
 }
 
@@ -93,10 +101,17 @@ const remove = async () => {
       />
 
       <div class="min-w-0">
+        <NuxtLink
+          :to="ROUTES.account"
+          class="-ml-2 mb-1 inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-subtle-foreground md:hidden"
+        >
+          <IconsArrowLeft class="size-4" />
+          Akun
+        </NuxtLink>
         <div class="flex items-end justify-between gap-3">
           <div class="min-w-0">
             <h1 class="text-2xl font-extrabold tracking-[-0.03em] md:text-[28px]">Alamat</h1>
-            <p class="mt-0.5 text-[14.5px] text-subtle-foreground">Alamat ini dipakai saat koi Anda dikirim.</p>
+            <p class="mt-0.5 text-sm text-subtle-foreground">Alamat ini dipakai saat koi Anda dikirim.</p>
           </div>
           <Button class="hidden h-10 shrink-0 rounded-full px-4 text-sm font-semibold md:flex" @click="openCreate">
             Tambah alamat
@@ -116,54 +131,43 @@ const remove = async () => {
         />
 
         <template v-else>
+          <p v-if="defaultError" role="alert" class="mt-4 text-xs text-live">{{ defaultError }}</p>
           <div v-if="addresses.length" class="mt-4 grid gap-3 md:grid-cols-2">
-            <article
+            <MoleculesAddressCard
               v-for="address in addresses"
               :key="address.id"
-              class="flex min-w-0 flex-col rounded-2xl border border-border p-4"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <p class="min-w-0 truncate text-sm font-bold">
-                  {{ address.address_name || `${address.first_name ?? ''} ${address.last_name ?? ''}` }}
-                </p>
-                <span
-                  v-if="address.is_default_shipping"
-                  class="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] font-semibold text-primary"
-                >
-                  Utama
-                </span>
-              </div>
-              <p class="mt-1.5 text-[13px] leading-relaxed text-subtle-foreground">
-                <template v-for="(line, index) in addressLines(address)" :key="index">
-                  {{ line }}<br v-if="index < addressLines(address).length - 1" />
-                </template>
-              </p>
-              <div class="mt-auto flex gap-2 pt-3">
-                <Button variant="outline" class="h-9 flex-1 rounded-full px-3 text-[13px] md:flex-none" @click="openEdit(address)">
-                  Ubah
-                </Button>
-                <Button
-                  variant="outline"
-                  class="h-9 flex-1 rounded-full px-3 text-[13px] md:flex-none"
-                  @click="deleting = address"
-                >
-                  Hapus
-                </Button>
-              </div>
-            </article>
+              :address
+              :busy="defaultBusy === address.id"
+              @edit="openEdit(address)"
+              @remove="deleting = address"
+              @make-default="makeDefault(address)"
+            />
           </div>
 
-          <div v-else class="mt-4 rounded-2xl border border-border px-4 py-6 text-center text-[13.5px] text-subtle-foreground">
+          <div v-else class="mt-4 rounded-2xl border border-border px-4 py-6 text-center text-sm text-subtle-foreground">
             Belum ada alamat.
-            <button type="button" class="font-semibold text-primary hover:underline" @click="openCreate">
+            <button type="button" class="inline-flex min-h-11 items-center font-semibold text-primary hover:underline" @click="openCreate">
               Tambah alamat
             </button>
           </div>
         </template>
 
-        <Button class="mt-4 h-[46px] w-full rounded-full text-sm font-semibold md:hidden" @click="openCreate">
+        <Button
+          variant="outline"
+          class="mt-4 h-12 w-full gap-2 rounded-full border-dashed text-sm font-semibold text-primary md:hidden"
+          @click="openCreate"
+        >
+          <span aria-hidden="true" class="text-lg leading-none">+</span>
           Tambah alamat
         </Button>
+
+        <div
+          v-if="data.data.value"
+          class="mt-4 flex items-start gap-2.5 rounded-xl bg-surface-soft px-3.5 py-3 text-sm text-subtle-foreground"
+        >
+          <IconsTruck class="mt-0.5 size-4 shrink-0" />
+          Pastikan ada yang menerima dan merekam video unboxing.
+        </div>
       </div>
     </div>
 
@@ -177,7 +181,7 @@ const remove = async () => {
             {{ deleting?.address_name || deleting?.address_1 }} akan dihapus dari akun Anda.
           </DialogDescription>
         </DialogHeader>
-        <p v-if="deleteError" role="alert" class="text-[13px] text-live">{{ deleteError }}</p>
+        <p v-if="deleteError" role="alert" class="text-xs text-live">{{ deleteError }}</p>
         <DialogFooter class="flex-row">
           <Button variant="outline" class="h-11 flex-1 rounded-full" :disabled="deleteBusy" @click="deleting = null">
             Batal

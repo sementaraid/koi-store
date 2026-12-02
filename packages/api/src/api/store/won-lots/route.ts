@@ -95,6 +95,9 @@ export type WonLot = {
   arrival_proof: WonLotArrivalProof
   auction: { id: string; delivery_method: string }
   product: { title: string | null; thumbnail: string | null }
+  // v5 BE-3: the koi's own lot fields (D-081), null on lots saved before.
+  variety: string | null
+  size_cm: number | null
   // US-108 (D-068): the winner pays the company account, so no farmer bank
   // field, masked or full.
   seller: { id: string; name: string }
@@ -137,6 +140,8 @@ export const WON_LOT_FIELDS = [
   "auction.seller.name",
   "product.title",
   "product.thumbnail",
+  "variety",
+  "size_cm",
 ]
 
 // Same list as the farmer's sold lots: a closed lot with a winner (D-035).
@@ -197,6 +202,8 @@ export const toWonLot = (
       title: product?.title ?? null,
       thumbnail: product?.thumbnail ?? null,
     },
+    variety: (row.variety as string | null) ?? null,
+    size_cm: (row.size_cm as number | null) ?? null,
     seller: {
       id: seller?.id as string,
       name: (seller?.name ?? "") as string,

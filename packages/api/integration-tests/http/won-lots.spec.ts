@@ -157,6 +157,8 @@ medusaIntegrationTestRunner({
           current_price: 1_500_000,
           end_time: new Date(Date.now() - 60_000),
           status,
+          variety: "Asagi",
+          size_cm: 52,
           winner_customer_id: winnerId,
           final_price: winnerId ? 1_500_000 : null,
           closed_at: winnerId
@@ -214,6 +216,9 @@ medusaIntegrationTestRunner({
         delivered_at: null,
         auction: { id: expect.any(String), delivery_method: "courier" },
         product: { title: null, thumbnail: null },
+        // v5 BE-3: the lot's koi fields.
+        variety: "Asagi",
+        size_cm: 52,
         // US-108 AC2 (D-068): no farmer bank field, masked or full.
         seller: { id: farm.id, name: farm.name },
         // US-054 T-054.1b: shipped, so no window and no claim yet.

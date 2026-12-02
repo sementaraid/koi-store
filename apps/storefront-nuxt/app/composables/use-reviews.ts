@@ -10,7 +10,7 @@ export const useReviews = () => {
     'account-reviews',
     async () => {
       if (!token.value) return null
-      const won = await sdk.store.wonLots.query({ limit: 100, offset: 0 } as never).catch(() => ({ lots: [] as never[] }))
+      const won = await sdk.store.wonLots.query({ limit: 100, offset: 0 } as never)
       return { won: won.lots }
     },
     { watch: [token] },

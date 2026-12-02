@@ -22,9 +22,6 @@ const liveBySeller = computed(() => {
     <MoleculesSectionHeader
       title="Breeder terverifikasi"
       subtitle="Farm mitra yang lotnya sudah melewati verifikasi"
-      link-label="Semua breeder →"
-      link-label-short="Semua"
-      :to="ROUTES.partners"
     />
 
     <ul
@@ -48,8 +45,6 @@ const liveBySeller = computed(() => {
     <MoleculesStatePanel
       v-else-if="!data?.length"
       message="Belum ada breeder yang bergabung."
-      :to="ROUTES.partners"
-      link-label="Lihat semua mitra"
     />
 
     <ul v-else class="grid gap-3 md:grid-cols-3 md:gap-5">
