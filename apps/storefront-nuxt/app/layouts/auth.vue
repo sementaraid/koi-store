@@ -19,7 +19,7 @@ const back = () => {
     <header class="sticky top-0 z-40 border-b border-border bg-background">
       <div :class="[CONTAINER, 'flex h-14 items-center justify-between md:h-[68px]']">
         <button type="button" aria-label="Kembali" class="grid size-10 place-items-center md:hidden" @click="back">
-          <IconsChevronDown class="size-[22px] rotate-90" />
+          <IconsArrowLeft class="size-[22px]" />
         </button>
         <NuxtLink
           :to="ROUTES.home"

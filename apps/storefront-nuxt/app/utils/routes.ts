@@ -31,3 +31,10 @@ export const lotHref = (id: string) => `${ROUTES.auctions}/${id}`
 
 export const partnerHref = (handle: string) => `${ROUTES.partners}/${handle}`
 
+export const backFallback = (path: string) => {
+  if (path.startsWith(ROUTES.farmSold)) return ROUTES.farmHome
+  if (path.startsWith(`${ROUTES.account}/`)) return ROUTES.account
+  if (path.startsWith(`${ROUTES.auctions}/`)) return ROUTES.auctions
+  return ROUTES.home
+}
+

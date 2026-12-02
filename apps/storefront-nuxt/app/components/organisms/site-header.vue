@@ -2,17 +2,36 @@
 import { Button } from '@sementaraid/vue/button'
 
 const { data: customer } = useCustomer()
+const route = useRoute()
+const router = useRouter()
+const showBack = computed(() => route.path !== ROUTES.home)
+
+const back = () => {
+  if (window.history.state?.back) router.back()
+  else navigateTo(backFallback(route.path))
+}
 </script>
 
 <template>
   <header class="sticky top-0 z-40 border-b border-border bg-background md:border-b-0">
     <div :class="[CONTAINER, 'flex h-14 items-center gap-2.5 md:h-[68px] md:gap-8']">
+      <button
+        v-if="showBack"
+        type="button"
+        aria-label="Kembali"
+        class="grid size-10 place-items-center md:hidden"
+        @click="back"
+      >
+        <IconsArrowLeft class="size-[22px]" />
+      </button>
       <NuxtLink
         :to="ROUTES.home"
-        class="flex items-center gap-2 text-[15.5px] font-extrabold tracking-[-0.02em] md:gap-2.5 md:text-[17px]"
+        :class="[
+          showBack ? 'hidden md:flex' : 'flex',
+          'items-center gap-2 text-[15.5px] font-extrabold tracking-[-0.02em] md:gap-2.5 md:text-[17px]',
+        ]"
       >
         <img src="/logo.png" alt="" width="32" height="32" class="size-8 md:size-9" />
-        {{ SITE_NAME }}
       </NuxtLink>
 
       <nav aria-label="Menu utama" class="hidden gap-6 text-[14.5px] text-subtle-foreground md:flex">

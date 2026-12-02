@@ -83,9 +83,3 @@ export const farmMenu = [
   { label: 'Area peternak', to: ROUTES.farmHome, icon: 'sprout' as const },
   { label: 'Lot terjual', to: ROUTES.farmSold, icon: 'box' as const },
 ]
-
-export const accountBackLink = (path: string) => {
-  if (path === ROUTES.account) return null
-  if (path.startsWith(ROUTES.farmSold)) return { to: ROUTES.farmHome, label: 'Area peternak' }
-  return { to: ROUTES.account, label: 'Akun' }
-}

@@ -12,25 +12,14 @@ const caption = computed(() =>
     ? 'Farm terverifikasi'
     : ['Pembeli', customer.value ? primaryAddress(customer.value)?.city : null].filter(Boolean).join(' · '),
 )
-const route = useRoute()
 const member = useMemberToken()
 const showFarm = computed(() => props.farm || Boolean(member.value))
 const badge = useActiveBidCount()
-const back = computed(() => accountBackLink(route.path))
 </script>
 
 <template>
-  <div :class="back ? '' : 'hidden md:block'">
-    <NuxtLink
-      v-if="back"
-      :to="back.to"
-      class="-mt-2.5 mb-1 inline-flex min-h-11 items-center gap-1 pr-3 text-[14px] font-semibold text-primary md:hidden"
-    >
-      <IconsChevronDown class="size-4 rotate-90" />
-      {{ back.label }}
-    </NuxtLink>
-
-    <aside aria-label="Menu akun" class="hidden md:block">
+  <div class="hidden md:block">
+    <aside aria-label="Menu akun">
       <div class="flex items-center gap-3 px-2.5 pb-5">
         <template v-if="name">
           <span class="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-[15px] font-bold text-primary">
