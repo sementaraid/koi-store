@@ -6,6 +6,9 @@ This guide covers work in `apps/vendor`.
 > `apps/storefront-koi`, through Mercur's `/vendor/*` API (D-003). Don't add
 > features here. See `docs/product/decisions.md`.
 
+Env: this panel keeps its own `.env`, outside `bun run koi` (D-083,
+`env-tooling-Q9`). Don't move its values into the root env files.
+
 Read this guide when a task touches:
 - custom vendor pages
 - vendor routing and navigation

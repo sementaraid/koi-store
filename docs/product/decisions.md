@@ -82,6 +82,7 @@ The product-owner agent drafts entries. The owner approves them.
 | D-072 | 2026-11-25 | Each won-lot step stores and shows its date: paid, shipped, delivered | In force (owner answers relayed 2026-11-25; wording pending owner sign-off) |
 | D-073 | 2026-11-25 | Brand is "Koi Auction House" everywhere; the top-up page says the check takes "biasanya kurang dari 60 menit" (answers `mvp-Q60`, `mvp-Q61`) | In force (owner answers relayed 2026-11-25; wording pending owner sign-off) |
 | D-082 | 2026-11-30 | `apps/storefront-nuxt` (Nuxt + Capacitor boilerplate) uses `@sementaraid/vue`; D-005 still governs the React Koi apps | In force |
+| D-083 | 2026-12-02 | One entry point (`scripts/koi.ts`) for environments; dotenvx-encrypted env files; Docker files hold no values | In force; partly replaces CLAUDE.md §5 and §11 when `env-tooling` ships |
 
 ---
 
@@ -1125,3 +1126,95 @@ replace the Next storefront; that and the phone-app open questions in
 `docs/releases/README.md` remain open.
 **Reason:** prove the design system installs and builds for web and mobile.
 **Source:** Owner, in session (2026-11-30).
+
+### D-083: One entry point for environments and env files
+**Status: In force (2026-12-02; amended the same day by the owner to match plan
+R7, R11, R14, the testing rule, R16, the production cutover and the revised
+answers to plan Q1–Q3).** Release
+`env-tooling`
+(`docs/releases/env-tooling/plan.md`). Owner decisions in session; wording
+drafted by the product-owner. Extends D-013 (staging changes only the `SMTP_*`
+values). When the release ships it replaces CLAUDE.md §5 (shared dev/prod
+database, Mailpit on 1025/8025, the deploy command) and §11 (per-workspace
+`.env` files); the owner approved that change.
+**Decision:**
+- **One entry point.** `scripts/koi.ts` (TypeScript, run by bun) at the repo
+  root. Root `package.json` scripts route through it (`"dev": "bun scripts/koi.ts dev"`),
+  so `bun run dev --staging` passes flags through. `bun run koi` with no
+  arguments opens a menu (command → environment → runtime → confirm). With
+  flags it never prompts. When stdin is not a TTY or `CI=true` it never
+  prompts, and a missing flag is an error.
+- **New dependencies (approved):** `@clack/prompts` and `@dotenvx/dotenvx`.
+  Everything else uses Bun built-ins (`util.parseArgs`, `Bun.$`). No inquirer,
+  chalk or prompts.
+- **Environments:** `--local` (default; this host, own Postgres and Mailpit in
+  Docker, seeded data that may break), `--staging` (release rehearsal on this
+  host: production image in Docker, own database, mail through Resend),
+  `--production` (this host too, the current `koi-store` data; the cutover from
+  the `koi-prod` stack completed 2026-12-02, R14).
+- **Runtime:** default is bun on the host with hot reload. `--docker` builds the
+  production image and runs it locally to test the Dockerfile; it is not a dev
+  container. Local Postgres and Mailpit always run in Docker.
+- **Command × environment matrix** (one table in the script):
+  | command | local | staging | production |
+  |---|---|---|---|
+  | dev | yes | no | no |
+  | build | yes | yes | yes |
+  | deploy | no | yes | yes; type `production` to confirm, or `--yes` in CI |
+  | migrate | yes | yes, with confirm | yes; automatic backup first, then confirm |
+  | seed | yes | yes, with confirm | no |
+  | db:copy (prod → staging) | no | yes | no |
+  | mobile | yes | yes | yes |
+  | env:edit / env:check | yes | yes | yes |
+
+  `env:check` validates the decrypted env against `.env.template` and fails on
+  a missing key. Every command except `env:edit` runs it first, because
+  `env:edit` is how a failing check is fixed (plan R7, amended 2026-12-02).
+- **Env files (dotenvx):** `.env.template` (every name, committed),
+  `.env.local`, `.env.staging`, `.env.production` (encrypted, committed),
+  `.env.keys` (private keys, gitignored; the owner also keeps them in a password
+  manager). CI later reads `DOTENV_PRIVATE_KEY_STAGING` and
+  `DOTENV_PRIVATE_KEY_PRODUCTION` from GitHub Secrets.
+- **One name per value.** Env files hold one framework-neutral name per value;
+  each app's config maps it to the framework prefix (`NEXT_PUBLIC_*`,
+  Nuxt runtime config). The backend URL has two names, internal (server-side,
+  `http://api:9000` in Docker) and public (browser and mobile). The revalidate
+  secret has one name for both the API and the storefront.
+- **`NODE_AUTH_TOKEN`** (root `.npmrc`, D-082) comes from the env file: the
+  script injects it into `bun install`, and Docker receives it as a build
+  secret, as today.
+- **Docker files hold no values.** Dockerfile `ARG`s have no defaults, so a
+  missing value fails the build. Compose uses only `${VAR:?…}`, except
+  `${VAR?…}` (must be set, may be empty) for `SMTP_*`,
+  `STOREFRONT_REVALIDATE_URL`/`_SECRET` and `ORPHAN_KTP_RETENTION_DAYS`, where
+  an empty value has a meaning (plan R11, amended 2026-12-02). Each service gets
+  only the variables it needs (no blanket `env_file`).
+- **Separate databases and a separate `PII_ENCRYPTION_KEY` per environment.**
+  Production keeps the current `koi-store` database on `koi-store_pg_data` and
+  the current PII key; staging gets a new database on its own volume and a new
+  PII key, never the production volumes. Key custody (`.env.keys`, the PII
+  keys, the production private key): plan R16.
+- **Ports:** staging and production publish no Postgres or Mailpit port. Local
+  uses host ports that can't clash with anything else on this host. Mailpit is
+  local only.
+- **Hosts:** this Linux host runs local, staging and production. Since the
+  cutover (2026-12-02, plan R14) production is the `koi-production` compose
+  project, serving `koi.sunar.dev`, `koi-backoffice.sunar.dev` and
+  `api.koi.sunar.dev`. `compose.prod.yaml` is deleted and the old `koi-prod`
+  containers were removed; its external volumes stay and `koi-production` uses
+  them. Staging runs alongside.
+- **Testing in `env-tooling`:** the orchestrator (main session) runs the runtime
+  tests on local; the owner runs only the steps that need a terminal (TTY).
+  Builder agents write the code and run only static checks that touch nothing
+  live (tsc, lint). They do not start the stack, run migrations or seeds, or
+  run end-to-end tests. Acceptance stays with the owner and the product-owner
+  (plan, Rules; amended 2026-12-02).
+**Reason:** today dev and the Docker stack share one database and one PII key,
+the same value lives under several names (the backend URL, the revalidate
+secret, the publishable key written twice in compose), and values have drifted
+between `Dockerfile.prod` (now `Dockerfile`), `compose.prod.yaml` and `.env.prod`
+(`SITE_NAME`).
+One script with one matrix and encrypted, committed env files gives one place
+to look and lets a release be rehearsed on a copy of production
+(`docs/releases/mvp/plan.md`, Path to beta).
+**Source:** Owner, in session (2026-12-02).

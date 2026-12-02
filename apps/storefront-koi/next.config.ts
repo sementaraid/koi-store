@@ -5,6 +5,17 @@ const nextConfig: NextConfig = {
   trailingSlash: false,
   reactStrictMode: true,
   allowedDevOrigins: ['koi-dev.sunar.dev'],
+  // R10: env files hold the unified names. Browser-facing values are exposed
+  // under the NEXT_PUBLIC_* names the code reads. Server-only values
+  // (BACKEND_INTERNAL_URL, PUBLISHABLE_KEY, STOREFRONT_REVALIDATE_SECRET) are
+  // read directly in server code and never listed here.
+  env: {
+    NEXT_PUBLIC_BASE_URL: process.env.STOREFRONT_URL,
+    NEXT_PUBLIC_BACKEND_URL: process.env.BACKEND_PUBLIC_URL,
+    NEXT_PUBLIC_SITE_NAME: process.env.SITE_NAME,
+    NEXT_PUBLIC_SITE_DESCRIPTION: process.env.SITE_DESCRIPTION,
+    NEXT_PUBLIC_DEFAULT_REGION: process.env.DEFAULT_REGION
+  },
   // US-102 AC9: both old wallet pages now live on one page. Config redirects
   // answer 307 before React renders (a page-level redirect inside the account
   // loading boundary streams a 200 instead) and pass `?amount=` through.

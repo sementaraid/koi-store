@@ -5,9 +5,10 @@ node_modules
 .pnp
 .pnp.js
 
-# Local env files
+# Env files. .env.local, .env.staging and .env.production are dotenvx-encrypted
+# and committed (D-083); their private keys in .env.keys never are.
 .env
-.env.local
+.env.keys
 .env.development.local
 .env.test.local
 .env.production.local

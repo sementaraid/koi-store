@@ -4,7 +4,7 @@ This guide covers work in `apps/admin-koi`, the custom admin app for the admin
 team. It runs on its own subdomain so admin code never reaches customers' browsers.
 
 Stack: Next.js 15 (App Router), React 19, Tailwind v4, `@koi/ui`, react-hook-form +
-zod. Dev server: `bun run dev` → http://localhost:3002
+zod. Dev server: `bun run koi dev` from the repo root → http://localhost:3002
 
 This is the only admin app (D-002). What to build comes from the active release
 (`docs/releases/README.md`). In the MVP, admins approve farms, auctions and top-ups;
@@ -80,5 +80,5 @@ curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:3002
 ```
 
 `000` means the dev server is down and building is safe. Anything else means it's
-up: don't build. If `.next` broke anyway, restart `bun run dev` once
-and repeat the `curl`.
+up: don't build. If `.next` broke anyway, restart `bun run koi dev` from the
+repo root once and repeat the `curl`.

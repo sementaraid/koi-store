@@ -40,7 +40,7 @@ export const cancelLotWorkflow = createWorkflow(
       name: "cancel-lot-lot-lock",
     })
 
-    const cancellable = getCancellableLotStep({ lot_id: input.lot_id })
+    getCancellableLotStep({ lot_id: input.lot_id })
 
     const refunds = getLotJoinFeeRefundsStep({ lot_id: input.lot_id })
 

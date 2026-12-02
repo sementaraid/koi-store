@@ -7,6 +7,8 @@ export const useMemberToken = () => useCookie<string | null>('_medusa_member_jwt
 
 const createStoreClient = (token: { value: string | null }): InferClient<Routes> => {
   const { medusaBackendUrl, medusaPublishableKey } = useRuntimeConfig().public
+  if (!medusaBackendUrl) throw new Error('BACKEND_PUBLIC_URL is not set')
+  if (!medusaPublishableKey) throw new Error('PUBLISHABLE_KEY is not set')
 
   return createClient({
     baseUrl: medusaBackendUrl,

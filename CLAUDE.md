@@ -91,31 +91,64 @@ Full text and reasons: `docs/product/decisions.md`.
 
 ## 5. Running the project
 
-Development runs **on the host** with bun. There is no dev container.
+Development runs **on the host** with bun, through one script. There is no dev
+container.
 
 ```bash
-bun install
-bun run dev
+bun run koi setup   # bun install with NODE_AUTH_TOKEN from .env.local
+bun run koi dev     # local Postgres + Mailpit, then every Koi app
 ```
 
-Dev servers listen on `localhost` (ports in §4) and are not public.
+`bun run dev` is the same as `bun run koi dev` (root `package.json`). The script
+decrypts one root env file per environment (`.env.local` for dev) and passes
+its values to turbo; edit it only through `bun run koi env:edit` (§11).
 
-Production runs in Docker (`compose.prod.yaml`, image from `Dockerfile.prod`):
-the API, storefront and admin, plus Postgres and Mailpit. Caddy, outside this
-repo, routes the public hostnames to it through the external `web` network.
-
-- **Dev and prod share one Postgres** (`koi-store` database, published on
-  `127.0.0.1:5432`). Anything you write in dev, including seeds and migrations,
-  hits live data. Ask before you run a migration or seed, or delete rows.
-- Mail goes to Mailpit: SMTP on `127.0.0.1:1025`, inbox at `http://127.0.0.1:8025`.
-- Dev env lives in each workspace's `.env` (never read it, §11). Prod secrets
-  live in `.env.prod`, from `.env.prod.template`.
-- Deploy: `docker compose --env-file .env.prod -f compose.prod.yaml up -d --build`.
-  Only deploy when the owner asks.
+- **Three environments on this host, none sharing a database or PII key.**
+  - Local: project `koi-local`, Postgres `127.0.0.1:5433`, Mailpit
+    `127.0.0.1:1026` (SMTP) / `http://127.0.0.1:8026` (inbox), started by
+    `koi dev`.
+  - Staging: project `koi-staging`, its own Postgres and upload volumes,
+    `koi-staging.sunar.dev` / `koi-backoffice-staging.sunar.dev` /
+    `api-koi-staging.sunar.dev`.
+  - Production: project `koi-production` on the `koi-store_pg_data` volume and
+    the `koi-prod_api_static` / `koi-prod_api_private` upload volumes,
+    `koi.sunar.dev` / `koi-backoffice.sunar.dev` / `api.koi.sunar.dev`.
+  - Staging and production publish no ports; Caddy reaches them by `web`
+    alias. Their mail goes through Resend; Mailpit is local only.
+  - Ask before you run a migration or seed, or delete rows.
+- Dev servers listen on `localhost` (ports in §4) and are not public. Caddy,
+  outside this repo, routes the dev hostnames: `koi-dev.sunar.dev` → `:3003`
+  (Nuxt storefront), `koi-backoffice-dev.sunar.dev` → `:3002`, and
+  `api.koi-dev.sunar.dev` → `:9000`. `storefront-koi` (`:3001`) is localhost
+  only.
+- The apps run in Docker from one image, `Dockerfile` → `koi-store:<env>`,
+  composed by `compose.apps.yaml`; `compose.local.yaml` adds Postgres and
+  Mailpit. `bun run koi dev --docker` runs the production image on this host.
+  `compose.staging.yaml` and `compose.production.yaml` layer each deployed
+  environment on top.
+- Deploy: `bun run koi deploy --staging`; `bun run koi deploy --production`
+  (type `production`, or `--yes` in CI). `migrate --production` dumps
+  `koi-store` to `~/koi-backups/production/` first and keeps the 7 newest.
+  Only deploy or migrate when the owner asks.
+- Any `DATABASE_URL` not on localhost needs `?sslmode=disable` (plan R18):
+  Medusa turns TLS on otherwise and hangs against our Postgres.
+- `BACKEND_INTERNAL_URL` uses the environment's own alias
+  (`http://koi-api:9000`, `http://koi-staging-api:9000`), never `api`: every
+  stack shares the `web` network, so `api` resolves to more than one
+  container (plan R19).
+- The old `koi-prod` containers were removed after the cutover (owner,
+  2026-12-02); their volumes are now owned by `koi-production`. Recovery from
+  here is the pre-cutover backup in `~/koi-backups/production/`, not a
+  container restart.
 - When an env var must reach a dev server through turbo, add it to `passThroughEnv`
   in `turbo.json`. Otherwise turbo strips it.
 - When a dev server is reached through a new public hostname, add the hostname to
-  that app's allowed hosts (`allowedDevOrigins` in Next, `server.allowedHosts` in Vite).
+  that app's allowed hosts (`allowedDevOrigins` in Next, `server.allowedHosts`
+  in Nuxt/Vite).
+
+The Mercur panels (`apps/admin`, `apps/vendor`, `apps/storefront`) stay outside
+`bun run koi` and keep their own `.env` (`env-tooling-Q9`); don't move their
+values into the root env files.
 
 ## 6. Commands
 
@@ -124,20 +157,40 @@ other lockfiles.
 
 | Task | Command (from the repo root unless noted) |
 |---|---|
-| Start everything | `bun run dev` |
-| Build everything | `bun run build` |
+| Menu: command → environment → runtime → confirm | `bun run koi` |
+| Start dev (all Koi apps; starts local Postgres and Mailpit) | `bun run koi dev` (also `bun run dev`) |
+| Run the production image locally | `bun run koi dev --local --docker` |
+| Install dependencies (`NODE_AUTH_TOKEN` from `.env.local`) | `bun run koi setup` |
+| Check the env file against `.env.template` | `bun run koi env:check --<env>` |
+| Set or remove one value | `bun run koi env:edit --<env> set KEY VALUE` / `... del KEY` |
+| Build the apps | `bun run koi build` (`--<env>`; `--docker` builds `koi-store:<env>`) |
+| Run migrations | `bun run koi migrate --<env>` (staging confirms; production backs up, then confirms) |
+| Seed koi data | `bun run koi seed --local`, or `--staging` with a confirm (runs `src/scripts/seed-koi.ts`) |
+| Deploy | `bun run koi deploy --staging\|--production` |
+| Copy production into staging | `bun run koi db:copy --staging`, then set staging's `PUBLISHABLE_KEY` to the key in the copied data and redeploy |
+| Build the Android app | `bun run koi mobile --<env>` |
 | Lint everything | `bun run lint` |
 | Backend route types | `cd packages/api && bun run codegen` |
 | Backend tests | `cd packages/api && bun run test:unit` / `test:integration:http` / `test:integration:modules` |
-| Seed koi data | `cd packages/api && bun run seed` (runs `src/scripts/seed-koi.ts`) |
 | Koi app handoff check (tsc + tests + lint) | `cd apps/<storefront-koi\|admin-koi> && bun run check` |
 | Koi app tests | `cd apps/<storefront-koi\|admin-koi> && bun run test` |
 | Koi app type check | `cd apps/<storefront-koi\|admin-koi> && bun run tsc` |
 | UI kit type check | `cd packages/ui && bun run tsc` |
 | Panel type check | `cd apps/<admin\|vendor> && bun run build` (runs `tsc -b`) |
 
-The root `check-types` script does nothing yet, because no workspace defines
-`check-types`. Use the commands above instead.
+`bun run build` (and `bun run koi build` on the host) builds only `@acme/api`,
+`storefront-nuxt` and `admin-koi`, the same workspaces as `Dockerfile`;
+the Mercur panels are skipped with a warning (D-002, D-004). `--docker` builds
+`koi-store:<env>` instead.
+
+What may run where (plan R6): `dev` and `setup` are local only; `build`,
+`mobile`, `env:check` and `env:edit` run everywhere; `migrate` runs everywhere
+(staging confirms, production backs up first); `seed` runs locally and on
+staging with a confirm; `deploy` is staging and production; `db:copy` is
+staging only. A "no" cell exits before anything runs.
+
+The root `check-types` script type-checks `scripts/` (`tsc -p scripts`); use the
+per-workspace commands above for anything else.
 
 ## 7. How the parts connect
 
@@ -242,7 +295,29 @@ you write that kind of code, and list the pages you used in your report.
 
 ## 11. Secrets
 
-- Never read, print or commit `.env` files. Only `.env.template` and `.env.test`
-  are committed. When you add an env var, add it to the matching `.env.template`
-  with a safe placeholder.
+- **One template, one file per environment.** The root `.env.template` lists
+  every name and holds no values; it is committed. When you add an env var, add
+  it there first.
+- `.env.local`, `.env.staging` and `.env.production` are dotenvx-encrypted and
+  committed (plan R8). Change them only through
+  `bun run koi env:edit --<env> set KEY VALUE` or `... del KEY`, never by hand.
+  A key that doesn't apply to an environment stays with an empty value.
+- `.env.keys` holds the private keys that decrypt them. It is gitignored and
+  kept in the owner's password manager, ideally in two places. Never read,
+  print or commit it. CI reads `DOTENV_PRIVATE_KEY_STAGING` and
+  `DOTENV_PRIVATE_KEY_PRODUCTION` from CI secrets (plan R16).
+- **Key custody (plan R16).** The staging and production `PII_ENCRYPTION_KEY`
+  is its own password-manager item: losing it makes encrypted KTP data
+  unreadable for good. `DOTENV_PRIVATE_KEY_PRODUCTION` may live in `.env.keys`
+  on this host only, because this host is also production (`env-tooling-Q13`);
+  never copy it to another dev machine. A lost key means re-creating that env
+  file with a new key. A leaked key means rotating every secret in that
+  environment, because the ciphertext stays in git history.
+- `.env.prod` (plain, gitignored) is a leftover local copy from before the
+  cutover. Nothing reads it; the owner deletes it.
+- Agents never read or write `.env.local`, `.env.staging`, `.env.production` or
+  `.env.keys`. `.env.test` stays as it is for the backend tests.
+- The Mercur panels (`apps/admin`, `apps/vendor`, `apps/storefront`) keep their
+  own `.env`, outside `bun run koi` (`env-tooling-Q9`). Don't move their values
+  into the root env files.
 - Don't rely on the `"supersecret"` fallbacks in `medusa-config.ts` in anything new.

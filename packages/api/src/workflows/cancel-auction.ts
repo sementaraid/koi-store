@@ -29,7 +29,7 @@ export const cancelAuctionWorkflow = createWorkflow(
     // D-054: not an exception — a suspended farm cannot cancel.
     validateSellerOpenStep({ seller_id: input.seller_id })
 
-    const cancellable = getCancellableAuctionStep({
+    getCancellableAuctionStep({
       auction_id: input.auction_id,
       seller_id: input.seller_id,
     })

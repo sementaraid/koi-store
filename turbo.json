@@ -12,8 +12,13 @@
       "env": [
         "NODE_ENV",
         "MERCUR_BACKEND_URL",
-        "MEDUSA_BACKEND_URL",
-        "NEXT_PUBLIC_*"
+        "SITE_NAME",
+        "SITE_DESCRIPTION",
+        "DEFAULT_REGION",
+        "STOREFRONT_URL",
+        "BACKEND_PUBLIC_URL",
+        "BACKEND_INTERNAL_URL",
+        "PUBLISHABLE_KEY"
       ],
       "outputs": [".next/**", "!.next/cache/**", ".medusa/**", ".output/**", "dist/**"]
     },
@@ -27,20 +32,37 @@
       "cache": false,
       "persistent": true,
       "passThroughEnv": [
-        "DATABASE_URL",
         "HOST",
         "MERCUR_BACKEND_URL",
+        "BACKEND_INTERNAL_URL",
+        "BACKEND_PUBLIC_URL",
+        "PUBLISHABLE_KEY",
+        "STOREFRONT_URL",
+        "STOREFRONT_REVALIDATE_SECRET",
+        "SITE_NAME",
+        "SITE_DESCRIPTION",
+        "DEFAULT_REGION",
+        "DATABASE_URL",
+        "STORE_CORS",
+        "ADMIN_CORS",
+        "VENDOR_CORS",
+        "AUTH_CORS",
+        "REDIS_URL",
+        "JWT_SECRET",
+        "COOKIE_SECRET",
+        "MERCUR_VENDOR_URL",
+        "STOREFRONT_REVALIDATE_URL",
         "SMTP_HOST",
         "SMTP_PORT",
         "SMTP_SECURE",
         "SMTP_USER",
         "SMTP_PASS",
         "SMTP_FROM",
-        "STOREFRONT_URL",
-        "STOREFRONT_REVALIDATE_URL",
-        "STOREFRONT_REVALIDATE_SECRET",
+        "ADMIN_EMAIL",
+        "ADMIN_PASSWORD",
         "PII_ENCRYPTION_KEY",
-        "ORPHAN_KTP_RETENTION_DAYS"
+        "ORPHAN_KTP_RETENTION_DAYS",
+        "FILE_BACKEND_URL"
       ]
     }
   }

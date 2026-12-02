@@ -1,0 +1,118 @@
+# The three Koi apps from one image (Dockerfile): api, storefront (Nuxt)
+# and admin. This file holds no values (plan R11): every variable comes from
+# the decrypted env file through `bun run koi`, which also sets KOI_ENV.
+#
+# Layering: this is the shared base. Each environment adds its own file on top
+# under its own project name, and that file adds what differs per environment:
+#   staging (US-117):  -p koi-staging -f compose.apps.yaml -f compose.staging.yaml
+#                      (Postgres, `web` network aliases, upload volumes)
+#   production (US-120): -p koi-production -f compose.apps.yaml -f compose.production.yaml
+#                      (Postgres and uploads on the external volumes the old
+#                      koi-prod stack created, Caddy's koi-* aliases; never
+#                      while koi-prod runs)
+#   local   (US-116):  -f compose.local.yaml -f compose.apps.yaml -f compose.docker-local.yaml
+#                      (project koi-local: Postgres and Mailpit, app ports on
+#                      127.0.0.1; `bun run koi dev --docker` overrides
+#                      DATABASE_URL, SMTP_HOST/SMTP_PORT, BACKEND_INTERNAL_URL)
+# The image is never built here: `bun run koi build --<env> --docker` builds
+# koi-store:<env>, so compose never pulls or builds it.
+#
+# `${VAR:?…}` must be set and non-empty. `${VAR?…}` must be set but may be
+# empty, for keys where empty has a meaning (no SMTP, no storefront-koi to
+# revalidate, default retention), as .env.template describes.
+
+x-image: &image
+  image: koi-store:${KOI_ENV:?KOI_ENV is set by bun run koi (local, staging or production)}
+  pull_policy: never
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *image
+    environment:
+      NODE_ENV: production
+      PORT: "9000"
+      DATABASE_URL: ${DATABASE_URL:?set in .env.<env>}
+      STORE_CORS: ${STORE_CORS:?set in .env.<env>}
+      ADMIN_CORS: ${ADMIN_CORS:?set in .env.<env>}
+      VENDOR_CORS: ${VENDOR_CORS:?set in .env.<env>}
+      AUTH_CORS: ${AUTH_CORS:?set in .env.<env>}
+      JWT_SECRET: ${JWT_SECRET:?set in .env.<env>}
+      COOKIE_SECRET: ${COOKIE_SECRET:?set in .env.<env>}
+      # Must match the key the data was encrypted with (plan R12).
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set in .env.<env>}
+      FILE_BACKEND_URL: ${FILE_BACKEND_URL:?set in .env.<env>}
+      STOREFRONT_URL: ${STOREFRONT_URL:?set in .env.<env>}
+      STOREFRONT_REVALIDATE_URL: ${STOREFRONT_REVALIDATE_URL?set in .env.<env> (empty skips revalidation)}
+      STOREFRONT_REVALIDATE_SECRET: ${STOREFRONT_REVALIDATE_SECRET?set in .env.<env> (empty skips revalidation)}
+      SMTP_HOST: ${SMTP_HOST?set in .env.<env> (empty turns email off)}
+      SMTP_PORT: ${SMTP_PORT?set in .env.<env>}
+      SMTP_SECURE: ${SMTP_SECURE?set in .env.<env>}
+      SMTP_USER: ${SMTP_USER?set in .env.<env>}
+      SMTP_PASS: ${SMTP_PASS?set in .env.<env>}
+      SMTP_FROM: ${SMTP_FROM?set in .env.<env>}
+      ORPHAN_KTP_RETENTION_DAYS: ${ORPHAN_KTP_RETENTION_DAYS?set in .env.<env> (empty means 30)}
+      # Seed's admin account; empty keeps its default (admin@koi.dev).
+      ADMIN_EMAIL: ${ADMIN_EMAIL?set in .env.<env> (empty uses the seed default)}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD?set in .env.<env> (empty uses the seed default)}
+    volumes:
+      - api_static:/app/packages/api/static
+      - api_private:/app/packages/api/private-uploads
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  storefront:
+    <<: *image
+    # Nuxt SSR (apps/storefront-nuxt). apps/storefront-koi is not in the image.
+    working_dir: /app/apps/storefront-nuxt
+    command: ["node", ".output/server/index.mjs"]
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      # Nuxt's runtime override names for nuxt.config.ts runtimeConfig.public.
+      # The browser calls the API directly, so this is the public URL.
+      NUXT_PUBLIC_MEDUSA_BACKEND_URL: ${BACKEND_PUBLIC_URL:?set in .env.<env>}
+      NUXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${PUBLISHABLE_KEY:?set in .env.<env>}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  admin:
+    <<: *image
+    working_dir: /app/apps/admin-koi
+    command: ["bun", "run", "start"]
+    environment:
+      NODE_ENV: production
+      # Server-side calls to the API. SITE_NAME was inlined at build time.
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:?set in .env.<env>}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3002/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+# Project-scoped (koi-<env>_api_static). An environment file can point them at
+# existing volumes with `external: true` and `name:`.
+volumes:
+  api_static:
+  api_private:

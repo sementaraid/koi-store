@@ -6,6 +6,9 @@ This guide covers work in `apps/admin`.
 > features here. It stays mounted at `/dashboard` for developer emergencies
 > only. See the root `CLAUDE.md`.
 
+Env: this panel keeps its own `.env`, outside `bun run koi` (D-083,
+`env-tooling-Q9`). Don't move its values into the root env files.
+
 Read this guide when a task touches:
 - custom admin pages
 - page-level UI and section layout

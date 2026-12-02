@@ -1,0 +1,4 @@
+# Bun would auto-load .env, .env.local and .env.<NODE_ENV> from the repo root,
+# which now hold dotenvx-encrypted values (D-083). scripts/koi.ts decrypts them
+# itself, so automatic loading stays off for every bun command run here.
+env = false

@@ -6,6 +6,7 @@ Each release has its own folder with a `plan.md` (the spec) and a `stories.md`
 | Release | Status | Plan | Stories | Summary |
 |---|---|---|---|---|
 | `mvp` | in progress | [plan](mvp/plan.md) | [stories](mvp/stories.md) | Auctions, store-credit wallet, farmer onboarding, admin app, WhatsApp bot |
+| `env-tooling` | ready to ship | [plan](env-tooling/plan.md) | [stories](env-tooling/stories.md) | One entry point (`scripts/koi.ts`) for local, staging and production; dotenvx-encrypted env files; Docker files without values (D-083) |
 
 ## Starting a new release
 

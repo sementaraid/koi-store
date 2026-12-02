@@ -8,11 +8,11 @@ type RevalidatePayload = {
 };
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.REVALIDATE_SECRET;
+  const secret = process.env.STOREFRONT_REVALIDATE_SECRET;
 
   if (!secret) {
     return NextResponse.json(
-      { revalidated: false, error: 'REVALIDATE_SECRET not configured' },
+      { revalidated: false, error: 'STOREFRONT_REVALIDATE_SECRET not configured' },
       { status: 500 }
     );
   }

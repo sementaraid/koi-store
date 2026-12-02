@@ -1,0 +1,66 @@
+# Staging stack (US-117; plan R4, R6, R11-R14, Subdomains): the production
+# image koi-store:staging plus its own Postgres. Layered on compose.apps.yaml
+# under project koi-staging:
+#
+#   docker compose -p koi-staging -f compose.apps.yaml -f compose.staging.yaml \
+#     --env-file /dev/null up --detach --wait
+#
+# It runs alongside the production stack and never mounts koi-store_pg_data or
+# the production upload volumes (plan R12). Nothing here is published on the
+# host: Caddy reaches the apps over the shared external `web` network. Values
+# come from the decrypted .env.staging through `bun run koi`, never from this
+# file (plan R11); Postgres takes its user, password and database from
+# DATABASE_URL, so each value has one home (plan R10).
+#
+# No Mailpit: staging mail goes through Resend (plan R13, env-tooling-Q7).
+name: koi-staging
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run through bun run koi, which reads the user from DATABASE_URL}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run through bun run koi, which reads the password from DATABASE_URL}
+      POSTGRES_DB: ${POSTGRES_DB:?run through bun run koi, which reads the database name from DATABASE_URL}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the image's first-boot init server listens on the socket only,
+      # so a socket check would report ready before the real server starts.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default: {}
+      web:
+        aliases: [koi-staging-api]
+
+  storefront:
+    networks:
+      web:
+        aliases: [koi-staging-storefront]
+
+  admin:
+    networks:
+      web:
+        aliases: [koi-staging-admin]
+
+networks:
+  web:
+    external: true
+
+volumes:
+  # Project-prefixed: koi-staging_pg_data, never koi-store_pg_data.
+  pg_data:
+  # koi-staging_api_static / koi-staging_api_private, never the production ones.
+  # Staging uploads start empty; production's files are copied later (US-118).
+  api_static:
+  api_private:

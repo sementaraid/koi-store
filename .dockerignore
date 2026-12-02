@@ -8,6 +8,5 @@ node_modules
 **/.output
 apps/storefront-nuxt/android
 apps/storefront-nuxt/ios
-.env
-**/.env
-.env.prod
+.env*
+**/.env*

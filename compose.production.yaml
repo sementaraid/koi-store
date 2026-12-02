@@ -1,0 +1,83 @@
+# Production stack (US-120; plan R4, R6, R11-R14, R17, R18, Subdomains): the
+# production image koi-store:production on the data the old koi-prod stack
+# served before the cutover.
+# Layered on compose.apps.yaml under project koi-production:
+#
+#   docker compose -p koi-production -f compose.apps.yaml -f compose.production.yaml \
+#     --env-file /dev/null up --detach --wait
+#
+# Run it only through `bun run koi deploy --production`.
+#
+# DO NOT START THIS WHILE THE OLD koi-prod STACK RUNS. It is stopped since the
+# cutover but its containers may still exist. Both mount the
+# external volume koi-store_pg_data, and two Postgres servers on one data
+# directory corrupt it; both also claim the koi-api, koi-storefront and
+# koi-admin aliases Caddy uses. `deploy --production` refuses while any koi-prod
+# container runs and never stops koi-prod itself: that is the owner's job.
+#
+# Nothing is published on the host (plan R13): Caddy reaches the apps over the
+# external `web` network, and migrate/backup reach Postgres from inside Docker.
+# Values come from the decrypted .env.production through `bun run koi` (plan
+# R11). No Mailpit (plan R13, Ports): mail goes wherever the SMTP_* values in
+# .env.production point; SMTP_HOST empty turns email off.
+name: koi-production
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      # The user and database come from DATABASE_URL (plan R10). No password:
+      # the existing cluster on koi-store_pg_data was initialised with trust
+      # auth inside its network (by the old koi-prod stack), and the image skips its
+      # password check for an existing data directory.
+      POSTGRES_USER: ${POSTGRES_USER:?run through bun run koi, which reads the user from DATABASE_URL}
+      POSTGRES_DB: ${POSTGRES_DB:?run through bun run koi, which reads the database name from DATABASE_URL}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default: {}
+      web:
+        aliases: [koi-api]
+
+  storefront:
+    networks:
+      web:
+        aliases: [koi-storefront]
+
+  # On `web` only. The service name `api` resolves to other stacks' APIs there
+  # too, so BACKEND_INTERNAL_URL must be http://koi-api:9000 (the script checks).
+  admin:
+    networks:
+      web:
+        aliases: [koi-admin]
+
+networks:
+  web:
+    external: true
+
+# All three are external and named exactly: production keeps the data and
+# uploads koi-prod created, under their original names (plan R12,
+# env-tooling-Q1 revised). Compose never creates or removes them; a missing one
+# stops `up` with an error instead of starting empty.
+volumes:
+  pg_data:
+    external: true
+    name: koi-store_pg_data
+  api_static:
+    external: true
+    name: koi-prod_api_static
+  api_private:
+    external: true
+    name: koi-prod_api_private

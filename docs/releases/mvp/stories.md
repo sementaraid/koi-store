@@ -8482,6 +8482,18 @@ Depends on T-108.1 (`paid_at`).
 
 Fixes and small changes made during this release that aren't in the plan.
 
+**Chore (owner-approved 2026-12-02, found while verifying US-115):** four
+unused symbols removed from `packages/api`: the `ContainerRegistrationKeys`
+import in `src/api/store/lots/[id]/route.ts:1`, the `MedusaContainer` import in
+`src/workflows/steps/strike.ts:2`, and the unused `cancellable` bindings in
+`src/workflows/cancel-lot.ts:44` and `src/workflows/cancel-auction.ts:33` (the
+steps still run). Checks: `cd packages/api && bun run test:unit` → 9/9 suites,
+47/47 tests pass; `bunx tsc --noEmit` clean. `cd apps/vendor && bun run build`
+now passes the tsc stage but then fails on a Rollup i18next resolution error in
+the Mercur vendor panel's Vite build. That panel is unused (D-004) and no
+longer in the build path (env-tooling `build` uses turbo `--only`), so it is a
+known limitation with no action.
+
 **Unplanned behavior (no story, US-109 acceptance 2026-11-26, non-blocking):**
 the API accepts a re-upload while a proof is still `pending`
 (`getProofUploadableLotStep` in `packages/api/src/workflows/steps/lot.ts:164-194`
@@ -8563,6 +8575,23 @@ that Tailwind's attribute-presence variants (`data-horizontal:`, `data-vertical:
 kept `flex-col` and the separator/scrollbar lost their size. Always write
 `data-[orientation=horizontal]:` (and `group-data-[orientation=horizontal]/tabs:`)
 in `@koi/ui`.
+
+### US-122 Koi app type checks pass again · `todo`
+Chore, outside any plan rule. Reported by the env-tooling builder on
+2026-12-02 (owner, 2026-12-02: give it its own task). Not caused by
+env-tooling; not re-run by the product-owner.
+- AC1: `cd apps/storefront-koi && bun run check` passes tsc, so its tests and
+  lint run again.
+- AC2: `cd apps/storefront-nuxt && bun run tsc` exits 0.
+- [ ] T-122.1 [frontend] Fix TS2345 at
+  `apps/storefront-koi/src/lib/data/sold-lots.ts(43,36)`: the
+  `sdk.vendor.soldLots.query` argument is missing `status`. Check:
+  `bun run check` in storefront-koi (AC1).
+- [ ] T-122.2 [frontend] `apps/storefront-nuxt` `bun run tsc` fails with
+  `[Vue] Resolve plugin path failed: vue-router/volar/sfc-route-blocks …
+  Cannot find module` (dependency or environment, not app code). Find the
+  cause; a new or changed dependency needs the owner's approval first (CLAUDE.md
+  §10). Check: `bun run tsc` in storefront-nuxt (AC2).
 
 ## Coverage matrix
 

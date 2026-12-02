@@ -1,9 +1,12 @@
-# Production image: one image, three processes (API, storefront, admin).
-# compose.prod.yaml picks the start command per service.
+# One image, three processes (API, storefront, admin); compose.apps.yaml picks
+# the start command per service. The same image serves every environment.
 #
-# The dev Dockerfile installs at container start into named volumes; this one
-# bakes dependencies and builds into the image so the container starts without
-# writing to node_modules.
+# Build it with `bun run koi build --<env> --docker`, which tags it
+# koi-store:<env> and passes the build args below from the decrypted env file.
+# The args have no defaults (plan R11): a missing one fails the build.
+#
+# Dependencies are baked and built into the image, so a container starts
+# without writing to node_modules.
 
 FROM node:22-bookworm-slim AS build
 
@@ -25,26 +28,24 @@ RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN \
     bun install --frozen-lockfile \
  || (echo "[build] bun.lock out of sync; retrying with bun install" && bun install)
 
-# NEXT_PUBLIC_* is inlined into the client and server bundles at build time;
-# runtime environment alone is too late for these.
-ARG NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
-ARG NEXT_PUBLIC_BASE_URL=https://koi.sunar.dev
-ARG NEXT_PUBLIC_DEFAULT_REGION=id
-ARG NEXT_PUBLIC_SITE_NAME="Koi Store"
-ARG NEXT_PUBLIC_SITE_DESCRIPTION="Lelang koi dari breeder terverifikasi"
-ENV NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY \
-    NEXT_PUBLIC_BASE_URL=$NEXT_PUBLIC_BASE_URL \
-    NEXT_PUBLIC_DEFAULT_REGION=$NEXT_PUBLIC_DEFAULT_REGION \
-    NEXT_PUBLIC_SITE_NAME=$NEXT_PUBLIC_SITE_NAME \
-    NEXT_PUBLIC_SITE_DESCRIPTION=$NEXT_PUBLIC_SITE_DESCRIPTION \
-    NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Keep the API build out of production mode. scripts/bundle-dashboards.mjs
 # exits non-zero when NODE_ENV=production and apps/admin|vendor have no dist;
 # those Mercur panels are unused (D-002, D-004), so it should warn and skip.
+# The API reads its env at runtime only.
 RUN cd packages/api && bun run build
 
+# Nuxt needs no build arg: nuxt.config.ts runtimeConfig.public is overridden at
+# runtime by NUXT_PUBLIC_MEDUSA_* (compose.apps.yaml).
 RUN cd apps/storefront-nuxt && NODE_ENV=production bun run build
+
+# Declared after the shared steps so images for different environments reuse
+# the install and the API and Nuxt builds from cache.
+# admin-koi's next.config.ts inlines SITE_NAME as NEXT_PUBLIC_SITE_NAME, so it
+# must be present at build time. BACKEND_INTERNAL_URL is read at runtime.
+ARG SITE_NAME
+RUN test -n "$SITE_NAME" || { echo "SITE_NAME build arg is required: set it in .env.<env> and build with bun run koi build --<env> --docker" >&2; exit 1; }
 RUN cd apps/admin-koi && NODE_ENV=production bun run build
 
 

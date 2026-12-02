@@ -37,11 +37,22 @@ It covers the domain model (sellers, products, offers, attributes, commissions, 
 ## Getting Started
 
 ```bash
-bun run dev
+bun run koi setup   # bun install with NODE_AUTH_TOKEN from .env.local
+bun run koi dev     # local Postgres + Mailpit, then every Koi app
 ```
+
+Env values come from one dotenvx-encrypted file per environment at the repo
+root (`.env.local`, `.env.staging`, `.env.production`), never per workspace.
+Edit them only through `bun run koi env:edit`; see the root `CLAUDE.md` §5 and
+§11. The Mercur panels (`apps/admin`, `apps/vendor`, `apps/storefront`) stay
+outside `bun run koi` and keep their own `.env`.
 
 This starts:
 
 - Backend API at `http://localhost:9000`
-- Admin Panel at `http://localhost:9000/seller`
-- Vendor Panel at `http://localhost:9000/dashboard`
+- Customer storefront `apps/storefront-koi` at `http://localhost:3001`
+- Admin app `apps/admin-koi` at `http://localhost:3002`
+- Nuxt storefront and mobile build `apps/storefront-nuxt` at `http://localhost:3003`
+
+The Mercur panels mount at `http://localhost:9000/dashboard` (admin) and
+`http://localhost:9000/seller` (vendor); they are not part of dev (D-002, D-004).

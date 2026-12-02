@@ -66,6 +66,8 @@ export default async function storefrontCacheRevalidateHandler({
   const url = process.env.STOREFRONT_REVALIDATE_URL
   const secret = process.env.STOREFRONT_REVALIDATE_SECRET
 
+  // Empty on staging: revalidation is skipped there. The route it would call
+  // lives in apps/storefront-koi, which the deployed Nuxt image does not contain.
   if (!url || !secret) {
     return
   }
@@ -83,7 +85,7 @@ export default async function storefrontCacheRevalidateHandler({
   }
 
   try {
-    await fetch(url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -91,6 +93,11 @@ export default async function storefrontCacheRevalidateHandler({
       },
       body: JSON.stringify({ tags: [...tagSet] }),
     })
+    if (!response.ok) {
+      console.error(
+        `[storefront-cache-revalidate] ${url} answered ${response.status} ${response.statusText}`,
+      )
+    }
   } catch (error) {
     console.error("[storefront-cache-revalidate] revalidation failed:", error)
   }

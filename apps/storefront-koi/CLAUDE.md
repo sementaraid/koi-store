@@ -6,7 +6,8 @@ winners, paid and shipped, claims and balance. What to build comes from the
 active release (`docs/releases/README.md`). Farmer auth follows D-003.
 
 Stack: Next.js 15 (App Router, Turbopack), React 19, Tailwind v4, Base UI, cva,
-react-hook-form + zod. Dev server: `bun run dev` → http://localhost:3001
+react-hook-form + zod. Dev server: `bun run koi dev` from the repo root →
+http://localhost:3001
 
 ## Structure
 
@@ -134,7 +135,8 @@ server runs leaves `.next` half-built and every route returns 500.
 - To look at a route, use the same `curl` with the route path. `200` or a `307`
   redirect (to sign-in) means it renders.
 - If `.next` got broken anyway, restart the dev server once
-  (stop and rerun `bun run dev`), then repeat the `curl` until it answers. Don't
+  (stop and rerun `bun run koi dev` from the repo root), then repeat the `curl`
+  until it answers. Don't
   hunt for processes or touch config files to force a reload.
 
 ## Verification

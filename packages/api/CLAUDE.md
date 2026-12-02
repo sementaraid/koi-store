@@ -116,8 +116,11 @@ default concurrency is 2 (~5-6 GB). Check `free -g` before raising it.
   It is not evidence of anything.
 - `codegen` when generated types changed.
 - `bun x tsc --noEmit -p .` once per logical change, not after every edit.
-- Medusa CLI (`db:migrate`, `db:generate`) runs against the **shared dev/prod
-  database** (root `CLAUDE.md` §5). Ask the owner before `db:migrate`.
+- `db:migrate` uses the root env file, not a workspace `.env`. Run
+  `bun run koi migrate --local`, which decrypts
+  `.env.local` and connects to the database named by `DATABASE_URL` (local
+  Postgres on `127.0.0.1:5433`). Ask the owner before a migration or seed
+  (root `CLAUDE.md` §5, §6).
 - Lint cannot run: no ESLint config anywhere. Don't try.
 
 ## Known mechanics (verified — don't re-derive)

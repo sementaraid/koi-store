@@ -1,0 +1,32 @@
+# Local `--docker` run (US-116; plan R5, Ports, env-tooling-Q6 a): the
+# production image koi-store:local on this host, next to local Postgres and
+# Mailpit. Holds no values (plan R11). `bun run koi dev --docker` runs
+#
+#   docker compose -f compose.local.yaml -f compose.apps.yaml \
+#     -f compose.docker-local.yaml --env-file /dev/null up api storefront admin
+#
+# (project koi-local, named in compose.local.yaml) with the decrypted
+# .env.local, except for the values that differ inside the compose network:
+#   DATABASE_URL          same user, password, database; host postgres:5432
+#   SMTP_HOST, SMTP_PORT  mailpit, 1025
+#   BACKEND_INTERNAL_URL  http://api:9000
+# The app ports are the host dev ports (plan Ports), so host dev stops first.
+
+services:
+  api:
+    ports:
+      - "127.0.0.1:9000:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  admin:
+    ports:
+      - "127.0.0.1:3002:3002"
+
+  storefront:
+    # Nuxt listens on 3001 in the container (compose.apps.yaml); host dev uses 3003.
+    ports:
+      - "127.0.0.1:3003:3001"
