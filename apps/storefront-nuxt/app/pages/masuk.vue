@@ -90,11 +90,11 @@ const submit = async () => {
         </template>
       </MoleculesPasswordField>
 
-      <label class="mt-1 flex items-start gap-2.5 text-[13px] text-subtle-foreground">
+      <label class="mt-1 flex items-center gap-2.5 text-[13px] text-subtle-foreground">
         <Checkbox
           id="login-remember"
           :model-value="remember"
-          class="mt-0.5 size-5 rounded-[6px]"
+          class="size-5 rounded-[6px]"
           @update:model-value="remember = $event === true"
         />
         Tetap masuk di perangkat ini

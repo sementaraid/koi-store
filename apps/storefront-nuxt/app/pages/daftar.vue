@@ -102,11 +102,11 @@ const submit = async () => {
       />
 
       <div>
-        <label class="flex items-start gap-2.5 text-[13px] text-subtle-foreground">
+        <label class="flex items-center gap-2.5 text-[13px] text-subtle-foreground">
           <Checkbox
             id="register-terms"
             :model-value="terms"
-            class="mt-0.5 size-5 rounded-[6px]"
+            class="size-5 rounded-[6px]"
             :aria-invalid="termsError ? true : undefined"
             @update:model-value="terms = $event === true"
           />
