@@ -50,7 +50,6 @@ type LotPlan = {
   photo: string
   /** Minutes from now; negative = already ended. */
   endsInMinutes: number
-  /** US-105 (D-081): the "Detail ikan" rows on /lelang/[id]. */
   koi: LotKoiFields
   bids: { amount: number }[]
 }

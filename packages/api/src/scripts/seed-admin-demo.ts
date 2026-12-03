@@ -97,7 +97,6 @@ type HistoryLot = {
   kb: number
   photo: string
   winner: string
-  // US-105 (D-081): the "Detail ikan" rows on the lot page.
   koi: LotKoiFields
   scenario:
     | "proof_pending"

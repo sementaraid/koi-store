@@ -82,8 +82,8 @@ async function ensureImage(values: Record<string, string>): Promise<void> {
 
 /**
  * env-tooling-Q6 (a): inside the compose network the containers reach
- * Postgres, Redis, Mailpit and the API by service name, so these values differ
- * from the host run. Only what compose receives changes; .env.local stays as it is.
+ * Postgres, Mailpit and the API by service name, so these values differ from
+ * the host run. Only what compose receives changes; .env.local stays as it is.
  */
 function containerEnv(values: Record<string, string>): Record<string, string | undefined> {
   return {

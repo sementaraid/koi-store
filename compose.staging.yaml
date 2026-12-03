@@ -1,5 +1,5 @@
 # Staging stack (US-117; plan R4, R6, R11-R14, Subdomains): the production
-# image koi-store:staging plus its own Postgres and Redis. Layered on compose.apps.yaml
+# image koi-store:staging plus its own Postgres. Layered on compose.apps.yaml
 # under project koi-staging:
 #
 #   docker compose -p koi-staging -f compose.apps.yaml -f compose.staging.yaml \
@@ -34,9 +34,6 @@ services:
       retries: 30
       start_period: 10s
 
-  # Staging's own Redis, never shared with production (plan R13: nothing is
-  # published on the host). Reached on the compose default network as `redis`
-  # (REDIS_URL=redis://redis:6379).
   redis:
     image: redis:7.4-alpine
     restart: unless-stopped
@@ -78,7 +75,6 @@ networks:
 volumes:
   # Project-prefixed: koi-staging_pg_data, never koi-store_pg_data.
   pg_data:
-  # koi-staging_redis_data, never production's.
   redis_data:
   # koi-staging_api_static / koi-staging_api_private, never the production ones.
   # Staging uploads start empty; production's files are copied later (US-118).

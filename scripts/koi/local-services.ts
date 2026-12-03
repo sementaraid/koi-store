@@ -120,10 +120,9 @@ function warnMailPort(values: Record<string, string>): void {
 }
 
 /**
- * Starts compose project koi-local (Postgres, Redis, Mailpit) and waits until
- * the healthchecked services are ready. Compose reads its ${VAR} values from
- * the decrypted env passed here, never from an env file on disk
- * (`--env-file /dev/null` turns off its .env lookup).
+ * Starts compose project koi-local and waits until Postgres is healthy.
+ * Compose reads its ${VAR} values from the decrypted env passed here, never
+ * from an env file on disk (`--env-file /dev/null` turns off its .env lookup).
  */
 export async function startLocalServices(values: Record<string, string>): Promise<void> {
   const env = { ...process.env, ...values, ...postgresEnv(values) }

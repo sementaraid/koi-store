@@ -14,7 +14,6 @@ const ICONS: Record<TabIcon, Component> = {
 const route = useRoute()
 const isActive = (to: string) => (to === '/' ? route.path === to : route.path === to || route.path.startsWith(`${to}/`))
 
-// Same source as the Lelang page's live tab: open lots in live auctions.
 const live = useLiveLots()
 const liveCount = computed(() => live.data.value?.length ?? null)
 </script>

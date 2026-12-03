@@ -19,8 +19,6 @@ export const isOpenLot = (lot: StoreLot, now: number) =>
 export const lotLabel = (lot: StoreLot) =>
   lot.title ?? lot.variety ?? `Lot #${String(lot.lot_number).padStart(2, '0')}`
 
-// Seeded product titles already end with "· 48 cm", so appending the size
-// blindly prints it twice. Keep the label as-is when it already carries it.
 export const withSize = (label: string, sizeCm: number | null | undefined) => {
   if (!sizeCm) return label
   const hasSize = new RegExp(`(^|\\D)${sizeCm}\\s*cm\\b`).test(label)

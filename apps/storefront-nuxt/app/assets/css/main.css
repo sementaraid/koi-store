@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @import "@sementaraid/vue/styles.css";
 
-/* Self-hosted so the storefront and the mobile build render the same on macOS,
-   Windows and Linux. The file is the Google Fonts variable font, SIL OFL 1.1. */
 @font-face {
   font-family: "Instrument Sans";
   font-style: normal;

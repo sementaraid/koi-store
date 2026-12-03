@@ -16,10 +16,6 @@ const dashboardAppDir = (name: string) => {
   return fs.existsSync(bundled) ? bundled : path.join(__dirname, `../../apps/${name}`)
 }
 
-// T-090.4 and Mercur's self-host guide: Redis-backed sessions, event bus,
-// workflow engine, caching and locking. With REDIS_URL empty Medusa falls
-// back to its in-memory substitutes, which lose state on restart and only
-// coordinate within one process.
 const redisUrl = process.env.REDIS_URL
 
 const redisModules = redisUrl
@@ -64,8 +60,6 @@ const redisModules = redisUrl
 module.exports = withMercur({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
-    // The HTTP session store (Medusa's `redisUrl`); the modules above are
-    // configured separately.
     redisUrl,
     http: {
       storeCors: process.env.STORE_CORS!,
