@@ -1204,6 +1204,16 @@ export default async function seedKoiData({ container }: ExecArgs) {
   logger.info("Finished seeding tax regions.");
 
   logger.info("Seeding publishable API key data...");
+  // Both storefronts read the key from the env file. Medusa always generates a
+  // new token, so a fresh database would otherwise force a PUBLISHABLE_KEY edit
+  // after every reseed. When the env already names a key, the seeded row takes
+  // that value instead and the env files never change.
+  const configuredKey = (process.env.PUBLISHABLE_KEY ?? "").trim();
+  if (configuredKey && !configuredKey.startsWith("pk_")) {
+    throw new Error(
+      `PUBLISHABLE_KEY is not a publishable key (expected pk_...): ${configuredKey}`
+    );
+  }
   const { data: existingKeys } = await query.graph({
     entity: "api_key",
     fields: ["id", "token"],
@@ -1214,7 +1224,7 @@ export default async function seedKoiData({ container }: ExecArgs) {
   // workflow return different row shapes, and widening to either one drags in
   // columns (salt, sales_channels_link) the other does not select.
   let publishableApiKey: { id: string; token?: string } | undefined =
-    existingKeys?.[0];
+    existingKeys?.find((key) => key.token === configuredKey) ?? existingKeys?.[0];
 
   if (!publishableApiKey) {
     const {
@@ -1227,6 +1237,22 @@ export default async function seedKoiData({ container }: ExecArgs) {
       },
     });
     publishableApiKey = publishableApiKeyResult;
+  }
+
+  if (configuredKey && publishableApiKey.token !== configuredKey) {
+    // Publishable tokens are stored in plain text and matched directly, so the
+    // row can take the env value as-is. The create workflow has no "create with
+    // this token" input, hence the update.
+    const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION);
+    await pg.raw(
+      `UPDATE "api_key" SET "token" = ?, "redacted" = ? WHERE "id" = ?`,
+      [
+        configuredKey,
+        [configuredKey.slice(0, 6), configuredKey.slice(-3)].join("***"),
+        publishableApiKey.id,
+      ]
+    );
+    publishableApiKey = { ...publishableApiKey, token: configuredKey };
   }
 
   try {
@@ -1242,11 +1268,12 @@ export default async function seedKoiData({ container }: ExecArgs) {
     }
     logger.info("Sales channel already linked to API key, skipping.");
   }
-  // Printed because both storefronts need it in
-  // NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY, and a key from a previous database
-  // will 500 the catalog pages.
+  // Printed because both storefronts need it in the env file, and a key from a
+  // previous database will 500 the catalog pages. With PUBLISHABLE_KEY set, the
+  // seeded row already matches the env file and nothing needs updating.
   logger.info(
-    `Publishable API key: ${publishableApiKey.token ?? publishableApiKey.id}`
+    `Publishable API key: ${publishableApiKey.token ?? publishableApiKey.id}` +
+      (configuredKey ? " (from PUBLISHABLE_KEY)" : " (set it in the env file)")
   );
   logger.info("Finished seeding publishable API key data.");
 

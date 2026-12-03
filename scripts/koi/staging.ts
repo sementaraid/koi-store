@@ -57,9 +57,14 @@ export function stopApps(values: Record<string, string>): Promise<number> {
  * `--no-deps`, compose starts the api service's dependencies first: staging
  * Postgres, which migrate and seed need before the first deploy can succeed.
  */
-export function runInApi(values: Record<string, string>, command: string[]): Promise<number> {
+export function runInApi(
+  values: Record<string, string>,
+  command: string[],
+  extraEnv: Record<string, string | undefined> = {},
+): Promise<number> {
   preflight(values)
-  return run([...composeArgs(), "run", "--rm", "api", ...command], composeEnv(values))
+  const envArgs = Object.entries(extraEnv).flatMap(([key, value]) => ["-e", `${key}=${value ?? ""}`])
+  return run([...composeArgs(), "run", "--rm", ...envArgs, "api", ...command], composeEnv(values))
 }
 
 export function printUrls(): void {
