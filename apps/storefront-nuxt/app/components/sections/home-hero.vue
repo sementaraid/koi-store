@@ -1,13 +1,25 @@
+<script setup lang="ts">
+const live = useLiveLots()
+
+const liveText = computed(() => {
+  const count = live.data.value?.length
+  if (count === undefined) return 'Lot sedang dilelang sekarang'
+  return count > 0 ? `${count} lot sedang dilelang sekarang` : 'Belum ada lot yang dibuka'
+})
+const liveShort = computed(() => {
+  const count = live.data.value?.length
+  if (count === undefined) return 'Lot sedang dilelang'
+  return count > 0 ? `${count} lot sedang dilelang` : 'Belum ada lot dibuka'
+})
+</script>
+
 <template>
   <section class="pt-7 text-center md:pt-14 md:pb-2">
     <span
       class="inline-flex items-center gap-[7px] rounded-full bg-live-soft px-[11px] py-1 text-xs font-semibold text-live md:gap-2 md:px-3 md:py-[5px] md:text-[13px]"
     >
       <IconsPulse />
-      <AtomsResponsiveText
-        :text="`${LIVE_LOT_COUNT} lot sedang dilelang sekarang`"
-        :short="`${LIVE_LOT_COUNT} lot sedang dilelang`"
-      />
+      <AtomsResponsiveText :text="liveText" :short="liveShort" />
     </span>
 
     <h1

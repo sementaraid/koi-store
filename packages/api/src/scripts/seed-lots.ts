@@ -31,7 +31,7 @@ const DEMO_LIVE_STREAM_URL = "https://www.youtube.com/live/abc123"
 const COUNTRY = "id"
 const CURRENCY = "idr"
 
-type LotKoiFields = {
+export type LotKoiFields = {
   variety: string
   size_cm: number
   age: string

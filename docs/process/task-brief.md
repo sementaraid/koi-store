@@ -4,7 +4,7 @@ Copy this into the agent prompt for every `[backend]`, `[frontend]` and `[qa]`
 task. A brief that fits this shape takes an agent ~45 minutes. A brief that
 doesn't is two tasks.
 
-Why: in the first ~14 agent-hours, ~30% went to rework caused by thin briefs —
+Why: in the first ~14 agent-hours, ~30% went to rework caused by thin briefs,
 a missing prerequisite route, a policy AC added after the code was built, and
 types that never reached the Koi apps' `tsc`. Every section below exists because
 that failure happened once.
@@ -47,28 +47,28 @@ first. Never let a frontend task discover a missing route at runtime.
 
 Tick before handing off. These apply to every task, so they belong in the
 brief, not in the agent's memory:
-- [ ] PII: mask anyone else's NIK/bank/phone; self-view stays full (D-045);
-      admins are not exempt (D-042)
+- [ ] PII: mask anyone else's NIK/bank/phone. Self-view stays full (D-045).
+      Admins are not exempt (D-042)
 - [ ] Every custom `/vendor/*` mutation starts with `validateSellerOpenStep`.
       One exception: the paid/shipped marks on a farmer's own sold lots check
       ownership and "not `terminated`" instead (D-054)
 - [ ] Every error message a Koi app may show verbatim is Indonesian, written
       on the backend, rupiah `id-ID` (`Rp1.100.000`). `@mercurjs/client` keeps
-      only `message` and `code`; never patch or wrap it to carry more (D-055).
+      only `message` and `code`. Never patch or wrap it to carry more (D-055).
       Apps still key on `code`/status, never on message text
 - [ ] Money: whole-rupiah integers, `id-ID` formatting, never floats
-- [ ] Ledgers append-only; balances are sums, never stored counters
-- [ ] Every mutation is a workflow with compensation; routes stay thin
-- [ ] New/changed route → `bun run codegen`
+- [ ] Ledgers append-only. Balances are sums, never stored counters
+- [ ] Every mutation is a workflow with compensation. Routes stay thin
+- [ ] New/changed route to `bun run codegen`
 - [ ] A route file reading `req.seller_context` imports
       `…/types/seller-context` (otherwise the Koi apps' `tsc` fails)
 - [ ] `bun run tsc` passes in **both** Koi apps when `packages/api/src` changed
 - [ ] UI task: run the render check (`.claude/skills/render-check/SKILL.md`)
       with the `playwright` MCP on every changed route (or state plainly that
       it wasn't). It catches hydration and runtime errors a screenshot hides. Dev servers run on 3001 (storefront), 3002
-      (admin) and 9000 (backend); the MCP container reaches them on
+      (admin) and 9000 (backend). The MCP container reaches them on
       `127.0.0.1`. Screenshots and page snapshots land in `.playwright-mcp/`
-      (gitignored). Report the path; never `Read` the image back into context.
+      (gitignored). Report the path. Never `Read` the image back into context.
 - [ ] Cheap by construction: one batched Bash call (`…; …; …`)
       for related reads, `Grep`/`Read` over `grep`/`sed`/`cat`, output capped,
       no polling loops, and the 100-turn / 45-minute budget stated in the brief.
@@ -82,7 +82,7 @@ brief, not in the agent's memory:
   agent is running its specs. QA runs one suite invocation covering all the
   story's specs, not one per AC.
 - Backend changes that a frontend task consumes ship `codegen` output in the
-  same run; the frontend brief pins the response shape.
+  same run. The frontend brief pins the response shape.
 - Commit when the product-owner accepts a story. Uncommitted trees make
   parallel work unsafe and lose a day's work to one bad edit.
 - Start a fresh orchestrator session after each accepted story.

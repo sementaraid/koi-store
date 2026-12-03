@@ -20,7 +20,7 @@ on one shared design system (decision D-001).
 | Customer | Anyone with an account | `apps/storefront-koi`, WhatsApp |
 | Farmer | A customer whose farm registration is approved. Same login (D-003) | The Farmer area in `apps/storefront-koi` |
 | Admin | The admin team | `apps/admin-koi` only (D-002) |
-| Owner | Decides scope and rules, approves plans | — |
+| Owner | Decides scope and rules, approves plans | - |
 
 ## Glossary
 

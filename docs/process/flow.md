@@ -9,7 +9,7 @@ from the `koi-delivery` skill.
 | # | Who | Starts when | Max time | Output |
 |---|---|---|---|---|
 | 0 | Owner or orchestrator | Previous story accepted | 1 min | Commit |
-| 1 | product-owner | Story picked | 10 min | Briefs, endpoint inventory; missing routes become backend tasks |
+| 1 | product-owner | Story picked | 10 min | Briefs, endpoint inventory. Missing routes become backend tasks |
 | 2 | backend | Briefs ready | 45 min per task | Code, spec, `codegen`, API contract |
 | 3 | frontend | Backend contract delivered | 45 min per screen | Screen, `check`, render check |
 | 4 | qa | No `packages/api` agent running | 30 min | PASS/FAIL per AC, render check per route |
@@ -18,7 +18,7 @@ from the `koi-delivery` skill.
 | 7 | Owner or orchestrator | Accepted | 1 min | Commit |
 
 Every step is budgeted at 100 turns or 45 minutes. An agent that hits the cap
-stops and reports what is blocked; the task is split, not extended. Keep
+stops and reports what is blocked. The task is split, not extended. Keep
 commits small and immediate (step 0 and 7) so a long approval wait never parks
 the whole cycle.
 
@@ -30,7 +30,7 @@ the whole cycle.
 - Start product-owner (step 1) and the qa re-check of the previous story in
   parallel with backend/frontend work. Idle orchestration is the biggest cost.
 - **Start a fresh session when a story is accepted.** A session that spans
-  stories re-sends every earlier turn on every call; context above ~200k tokens
+  stories re-sends every earlier turn on every call. Context above ~200k tokens
   roughly doubles per-turn latency.
 - qa starts only when no other Jest run is active (`EADDRINUSE 127.0.0.1:5432`).
 - Step 3 never starts before step 2 has delivered its API contract, unless every
@@ -45,7 +45,7 @@ second qa FAIL or a question only the owner can answer.
 
 ## Prompt templates
 
-Replace `<…>`. Keep every section; an empty section is a gap in the brief.
+Replace `<…>`. Keep every section. An empty section is a gap in the brief.
 
 ### Step 1: product-owner writes the briefs
 
@@ -138,8 +138,8 @@ git add <the story's files> && git commit -m "feat(US-xxx): <what it does>"
 
 | App | URL | Sign in |
 |---|---|---|
-| Storefront + Farmer area | `http://127.0.0.1:3001` | Seeded customers `*@koi.dev` / `supersecret`; approved farm `sakura.koi.farm@koi.dev` / `supersecret` (customer with a Rp500.000 wallet plus member and `open` seller, so it opens the Farmer area) |
-| Admin | `http://127.0.0.1:3002/masuk` | Seeded admin `admin@koi.dev` / `supersecret` (env `ADMIN_EMAIL` / `ADMIN_PASSWORD` override these defaults; `seed-koi.ts` creates it when missing) |
-| Backend | `http://127.0.0.1:9000` | — |
+| Storefront + Farmer area | `http://127.0.0.1:3001` | Seeded customers `*@koi.dev` / `supersecret`. Approved farm `sakura.koi.farm@koi.dev` / `supersecret` (customer with a Rp500.000 wallet plus member and `open` seller, so it opens the Farmer area) |
+| Admin | `http://127.0.0.1:3002/masuk` | Seeded admin `admin@koi.dev` / `supersecret` (env `ADMIN_EMAIL` / `ADMIN_PASSWORD` override these defaults. `seed-koi.ts` creates it when missing) |
+| Backend | `http://127.0.0.1:9000` | - |
 
 Screenshots and page snapshots land in `.playwright-mcp/` (gitignored).

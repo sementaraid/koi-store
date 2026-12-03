@@ -1,4 +1,3 @@
-import { LIVE_LOT_COUNT } from './home-data'
 import { ROUTES, auctionsTabHref } from './routes'
 
 export type TabIcon = 'home' | 'gavel' | 'user'
@@ -7,9 +6,9 @@ export const MAIN_NAV = [
   { label: 'Lelang', to: ROUTES.auctions },
 ]
 
-export const TAB_NAV: { label: string; to: string; icon: TabIcon; badge?: number }[] = [
+export const TAB_NAV: { label: string; to: string; icon: TabIcon }[] = [
   { label: 'Beranda', to: ROUTES.home, icon: 'home' },
-  { label: 'Lelang', to: ROUTES.auctions, icon: 'gavel', badge: LIVE_LOT_COUNT },
+  { label: 'Lelang', to: ROUTES.auctions, icon: 'gavel' },
   { label: 'Akun', to: ROUTES.account, icon: 'user' },
 ]
 

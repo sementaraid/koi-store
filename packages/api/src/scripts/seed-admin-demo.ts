@@ -21,6 +21,7 @@ import { MODERATION_MODULE } from "../modules/moderation"
 import type ModerationModuleService from "../modules/moderation/service"
 import { encryptPii } from "../utils/pii-crypto"
 import { createProofPng } from "./demo-lot-payment-proof"
+import type { LotKoiFields } from "./seed-lots"
 import { createWalletAdjustmentWorkflow } from "../workflows/create-wallet-adjustment"
 import { createCustomerWalletWorkflow } from "../workflows/create-customer-wallet"
 import { createTopupRequestWorkflow } from "../workflows/create-topup-request"
@@ -96,6 +97,8 @@ type HistoryLot = {
   kb: number
   photo: string
   winner: string
+  // US-105 (D-081): the "Detail ikan" rows on the lot page.
+  koi: LotKoiFields
   scenario:
     | "proof_pending"
     | "proof_rejected"
@@ -116,6 +119,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 100_000,
     photo: FARM_PHOTOS[0],
     winner: "budi@koi.dev",
+    koi: {
+      variety: "Kohaku",
+      size_cm: 48,
+      age: "Sansai (3 tahun)",
+      sex: "Betina",
+      has_certificate: false,
+      certificate_issuer: null,
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Shiroji bersih, beni tebal dan rata dari kepala sampai ekor.",
+      video_url: null,
+    },
     scenario: "proof_pending",
   },
   {
@@ -124,6 +138,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 250_000,
     photo: FARM_PHOTOS[1],
     winner: "siti@koi.dev",
+    koi: {
+      variety: "Sanke",
+      size_cm: 55,
+      age: "Yonsai (4 tahun)",
+      sex: "Betina",
+      has_certificate: true,
+      certificate_issuer: "ZNA",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Sumi rapi di punggung, pola tiga warna seimbang di kedua sisi.",
+      video_url: null,
+    },
     scenario: "proof_rejected",
   },
   {
@@ -132,6 +157,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 50_000,
     photo: FARM_PHOTOS[2],
     winner: "agus@koi.dev",
+    koi: {
+      variety: "Showa",
+      size_cm: 40,
+      age: "Nisai (2 tahun)",
+      sex: "Jantan",
+      has_certificate: true,
+      certificate_issuer: "APKI",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Motoguro jelas di sirip dada, bodi ramping dan aktif.",
+      video_url: null,
+    },
     scenario: "payout_pending_proof",
   },
   {
@@ -140,6 +176,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 500_000,
     photo: `${COMMONS}/0/0f/Hi_Utsuri.JPG`,
     winner: "dewi@koi.dev",
+    koi: {
+      variety: "Hi Utsuri",
+      size_cm: 62,
+      age: "Gosai+ (5 tahun atau lebih)",
+      sex: "Betina",
+      has_certificate: true,
+      certificate_issuer: "ZNA",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Merah pekat menyeluruh dengan sisik hitam yang tegas.",
+      video_url: null,
+    },
     scenario: "payout_due",
   },
   {
@@ -148,6 +195,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 150_000,
     photo: FARM_PHOTOS[0],
     winner: "rian@koi.dev",
+    koi: {
+      variety: "Tancho",
+      size_cm: 45,
+      age: "Sansai (3 tahun)",
+      sex: "Jantan",
+      has_certificate: true,
+      certificate_issuer: "APKI",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Maruten bulat sempurna di kepala, bodi putih bersih.",
+      video_url: null,
+    },
     scenario: "claim_disputed",
   },
   {
@@ -156,6 +214,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 100_000,
     photo: FARM_PHOTOS[1],
     winner: "budi@koi.dev",
+    koi: {
+      variety: "Asagi",
+      size_cm: 52,
+      age: "Yonsai (4 tahun)",
+      sex: "Betina",
+      has_certificate: false,
+      certificate_issuer: null,
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Sisik jaring biru rapi, hi di sirip konsisten.",
+      video_url: null,
+    },
     scenario: "claim_approved",
   },
   {
@@ -164,6 +233,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 200_000,
     photo: FARM_PHOTOS[2],
     winner: "siti@koi.dev",
+    koi: {
+      variety: "Shusui",
+      size_cm: 50,
+      age: "Sansai (3 tahun)",
+      sex: "Betina",
+      has_certificate: true,
+      certificate_issuer: "ZNA",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Doitsu dengan garis dorsal tegas, kulit bersih.",
+      video_url: null,
+    },
     scenario: "claim_rejected",
   },
   {
@@ -172,6 +252,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 100_000,
     photo: FARM_PHOTOS[0],
     winner: "budi@koi.dev",
+    koi: {
+      variety: "Goshiki",
+      size_cm: 38,
+      age: "Nisai (2 tahun)",
+      sex: "Jantan",
+      has_certificate: false,
+      certificate_issuer: null,
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Pola retikulasi jelas, warna stabil.",
+      video_url: null,
+    },
     scenario: "unpaid_report",
   },
   {
@@ -180,6 +271,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 200_000,
     photo: FARM_PHOTOS[1],
     winner: "agus@koi.dev",
+    koi: {
+      variety: "Kujaku",
+      size_cm: 47,
+      age: "Sansai (3 tahun)",
+      sex: "Betina",
+      has_certificate: true,
+      certificate_issuer: "APKI",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Sisik metalik berkilau, pola mata merak rapi.",
+      video_url: null,
+    },
     scenario: "payout_paid",
   },
   {
@@ -188,6 +290,17 @@ const HISTORY_LOTS: HistoryLot[] = [
     kb: 100_000,
     photo: FARM_PHOTOS[2],
     winner: "rian@koi.dev",
+    koi: {
+      variety: "Lainnya",
+      size_cm: 42,
+      age: "Nisai (2 tahun)",
+      sex: "Betina",
+      has_certificate: false,
+      certificate_issuer: null,
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Pola daun musim gugur di atas bodi perak.",
+      video_url: null,
+    },
     scenario: "unpaid",
   },
 ]
@@ -386,6 +499,7 @@ export async function seedAdminDemo(container: MedusaContainer) {
       current_price: lot.ob + lot.kb,
       end_time: new Date(now - 2 * DAY),
       status: "open" as const,
+      ...lot.koi,
     }))
   )
 
@@ -656,6 +770,12 @@ export async function seedAdminDemo(container: MedusaContainer) {
             kb: 100_000,
             variety: "Kohaku",
             size_cm: 45,
+            age: "Sansai (3 tahun)",
+            sex: "Betina",
+            has_certificate: true,
+            certificate_issuer: "ZNA",
+            pond_origin: "Blitar, Jawa Timur",
+            breeder_notes: "Beni rata, shiroji bersih tanpa noda kuning.",
           },
           {
             title: `Lelang antrean ${index + 1} · Showa`,
@@ -665,6 +785,11 @@ export async function seedAdminDemo(container: MedusaContainer) {
             kb: 150_000,
             variety: "Showa",
             size_cm: 50,
+            age: "Yonsai (4 tahun)",
+            sex: "Jantan",
+            has_certificate: false,
+            pond_origin: "Blitar, Jawa Timur",
+            breeder_notes: "Pola sumi besar dan seimbang di kedua sisi bodi.",
           },
         ],
       },

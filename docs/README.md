@@ -21,22 +21,22 @@ process. The root `CLAUDE.md` defines the engineering rules. This folder defines
 **Which spec applies?** The plan of the release you're working in. If a later
 release changes a rule from an earlier one, its plan must say so explicitly, and
 the change is recorded in `decisions.md`. When two documents disagree, the newest
-decision in `decisions.md` wins. Report the conflict; don't pick silently.
+decision in `decisions.md` wins. Report the conflict. Don't pick silently.
 
 ## How a feature ships
 
 | Step | Who | Output | Gate to the next step |
 |---|---|---|---|
-| 1. Idea | Owner | A description of the feature | — |
+| 1. Idea | Owner | A description of the feature | - |
 | 2. Plan | product-owner drafts, owner approves | `docs/releases/<release>/plan.md` from the template | Owner approves the plan |
 | 3. Stories | product-owner | `stories.md` with stories, ACs, tasks, coverage matrix, open questions | Every plan section is covered, and open questions are answered for the stories picked next |
-| 4. Build | backend → codegen → frontend | Code and tests for one story at a time | Builder's checks pass, with output in the report |
+| 4. Build | backend to codegen to frontend | Code and tests for one story at a time | Builder's checks pass, with output in the report |
 | 5. Verify | qa | Report: each AC as PASS, FAIL or NOT VERIFIED, with evidence | qa PASS (at most 2 fix rounds after a FAIL) |
 | 6. Accept | product-owner | Story set to `done`, evidence linked | Every AC is proven |
 | 7. Ship | Owner | Release status set to `shipped` in `releases/README.md` | All stories in the release are `done` |
 
 Small changes that don't need a release (a bug fix, a copy change) skip steps
-2–3. They still go through steps 4–6, against a story added to the active
+2-3. They still go through steps 4-6, against a story added to the active
 release's `stories.md` under **Unplanned**.
 
 ## Conventions
@@ -51,12 +51,12 @@ the highest that already exists, in any release.
 | `D-` | Owner decision | `D-003` |
 | `<release>-Q` | Open question within a release | `mvp-Q6` |
 
-**Story format.** *As a … I want … so that …* · acceptance criteria (`AC1`,
-`AC2`, … each testable) · tasks · plan reference · status.
+**Story format.** *As a ... I want ... so that ...* - acceptance criteria (`AC1`,
+`AC2`, ... each testable) - tasks - plan reference - status.
 
-**Story status.** `todo` · `in progress` · `blocked (<question id>)` ·
-`done (evidence: <link or command output>)` · `parked (<reason, date>)` — the
-owner paused it; no question blocks it, and it must not be built.
+**Story status.** `todo` - `in progress` - `blocked (<question id>)`,
+`done (evidence: <link or command output>)` - `parked (<reason, date>)` - the
+owner paused it. No question blocks it, and it must not be built.
 
 **Task tags.** Each tag says which agent owns the task:
 
@@ -71,4 +71,4 @@ owner paused it; no question blocks it, and it must not be built.
 
 Tick a task `[x]` only when its check has run and passed.
 
-**Release status.** `planning` · `in progress` · `shipped`
+**Release status.** `planning` - `in progress` - `shipped`

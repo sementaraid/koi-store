@@ -56,8 +56,6 @@ export type HomePartner = {
   ratingCount: number
 }
 
-export const LIVE_LOT_COUNT = 12
-
 export const LOT_FILTERS: LotFilter[] = [
   { id: 'all', label: 'Semua', match: () => true },
   { id: 'under-2m', label: 'Di bawah Rp 2 jt', short: '< Rp 2 jt', match: (lot) => lot.price < 2_000_000 },

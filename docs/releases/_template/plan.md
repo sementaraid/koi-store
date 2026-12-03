@@ -1,12 +1,12 @@
 # Koi Store: <Release name> Plan
 
-<Date> · <Owner>
+<Date> - <Owner>
 
-Status: planning · Approved by owner: <date or "not yet">
+Status: planning - Approved by owner: <date or "not yet">
 
 ## Summary
 
-<What this release delivers and why, in 3–5 sentences.>
+<What this release delivers and why, in 3-5 sentences.>
 
 ## Goals
 

@@ -14,7 +14,7 @@ continue from the highest existing `US-` number in any release.
 
 ## Epic 1: <Name> (Milestone 1)
 
-### US-xxx <Title> · `todo`
+### US-xxx <Title> - `todo`
 As a **<role>**, I want **<capability>** so that **<benefit>**. *(Plan: <section>)*
 - AC1: <Testable statement>
 - [ ] T-xxx.1 [backend] <Task>

@@ -13,6 +13,10 @@ const ICONS: Record<TabIcon, Component> = {
 
 const route = useRoute()
 const isActive = (to: string) => (to === '/' ? route.path === to : route.path === to || route.path.startsWith(`${to}/`))
+
+// Same source as the Lelang page's live tab: open lots in live auctions.
+const live = useLiveLots()
+const liveCount = computed(() => live.data.value?.length ?? null)
 </script>
 
 <template>
@@ -31,10 +35,10 @@ const isActive = (to: string) => (to === '/' ? route.path === to : route.path ==
       <component :is="ICONS[item.icon]" class="size-[22px]" />
       {{ item.label }}
       <span
-        v-if="item.badge"
+        v-if="item.icon === 'gavel' && liveCount"
         class="absolute -top-[3px] left-[calc(50%+6px)] rounded-full bg-live px-[5px] text-[9.5px] leading-[15px] font-bold text-white"
       >
-        {{ item.badge }}
+        {{ liveCount }}
       </span>
     </NuxtLink>
   </nav>

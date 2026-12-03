@@ -16,6 +16,7 @@ import { encryptPii } from "../utils/pii-crypto"
 import { createCustomerWalletWorkflow } from "../workflows/create-customer-wallet"
 import { createWalletAdjustmentWorkflow } from "../workflows/create-wallet-adjustment"
 import { authIdentityFor } from "./seed-koi"
+import type { LotKoiFields } from "./seed-lots"
 
 /*
  * US-099 QA fixture (owner-authorized 2026-11-24). A separate, clearly marked
@@ -46,13 +47,33 @@ const TEST_CUSTOMER = {
 }
 
 const COMMONS = "https://upload.wikimedia.org/wikipedia/commons"
-const LOTS = [
+type TestLot = {
+  title: string
+  ob: number
+  kb: number
+  photo: string
+  endsInMinutes: number
+  koi: LotKoiFields
+}
+
+const LOTS: TestLot[] = [
   {
     title: "[UJI] Kohaku Nisai · 45 cm",
     ob: 2_000_000,
     kb: 100_000,
     photo: `${COMMONS}/e/ee/Sandan_Kohaku.jpg`,
     endsInMinutes: 180,
+    koi: {
+      variety: "Kohaku",
+      size_cm: 45,
+      age: "Nisai (2 tahun)",
+      sex: "Betina",
+      has_certificate: false,
+      certificate_issuer: null,
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Data uji QA: beni tebal, shiroji bersih.",
+      video_url: null,
+    },
   },
   {
     title: "[UJI] Showa Sansai · 50 cm",
@@ -60,6 +81,17 @@ const LOTS = [
     kb: 50_000,
     photo: `${COMMONS}/5/5f/Showa.jpg`,
     endsInMinutes: 50,
+    koi: {
+      variety: "Showa",
+      size_cm: 50,
+      age: "Sansai (3 tahun)",
+      sex: "Jantan",
+      has_certificate: true,
+      certificate_issuer: "APKI",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Data uji QA: sumi tegas, motoguro jelas.",
+      video_url: null,
+    },
   },
 ]
 
@@ -215,6 +247,7 @@ export default async function seedTestAuction({ container }: ExecArgs) {
         current_price: plan.ob,
         end_time: minutesFromNow(plan.endsInMinutes),
         status: "open" as const,
+        ...plan.koi,
       }))
     )
 

@@ -1,16 +1,16 @@
 # Koi Store: Env Tooling Plan
 
-2026-12-02 · Owner
+2026-12-02 - Owner
 
-Status: approved · Approved by owner: rules R1–R15 approved in session
+Status: approved - Approved by owner: rules R1 - R15 approved in session
 2026-12-02 (D-083). The naming, port, file and subdomain tables and the `setup`
 row of R6 approved 2026-12-02 (owner raised no objection). Open questions
-Q1–Q12 answered 2026-12-02. R7 and R11 amended and R16 added by the owner
+Q1 - Q12 answered 2026-12-02. R7 and R11 amended and R16 added by the owner
 2026-12-02. Later the same day the owner answered Q2 and revised Q1 and Q3:
 production runs on this host and keeps the `koi-store` database and the current
-`PII_ENCRYPTION_KEY`; staging gets a new database and a new PII key, alongside
+`PII_ENCRYPTION_KEY`. Staging gets a new database and a new PII key, alongside
 `koi-prod`, which keeps serving the production hostnames. R17 (production
-backups) and R18 (`DATABASE_URL` TLS) added; R19 (unique internal alias) and
+backups) and R18 (`DATABASE_URL` TLS) added. R19 (unique internal alias) and
 the production cutover followed. The revised answers supersede the
 earlier ones.
 
@@ -34,25 +34,25 @@ steps) asks, and production also runs on this host (`env-tooling-Q2`).
   default.
 
 **Out of scope:** the GitHub Actions deploy workflow and the production cutover
-itself, which needs the owner's explicit go-ahead (US-120; this host is the
-server, `env-tooling-Q2`); anonymising PII in copied data; iOS builds (the
+itself, which needs the owner's explicit go-ahead (US-120, this host is the
+server, `env-tooling-Q2`). Anonymising PII in copied data. IOS builds (the
 `mobile` command does what today's Android command does).
 
 ## Users and roles
 
 Owner and agents only. No customer, farmer or admin behaviour changes. Mail on
-staging reaches real inboxes through Resend; the owner accepted this
+staging reaches real inboxes through Resend. The owner accepted this
 (`env-tooling-Q7`).
 
 ## Rules
 
 **Release-specific process rule (replaces the qa step for this release):** the
 orchestrator (main session) runs the runtime tests on local and sends errors
-back; the owner runs only the steps that need a terminal (TTY) (owner,
-2026-12-02; until then the owner tested by hand). Builder agents write the code
+back. The owner runs only the steps that need a terminal (TTY) (owner,
+2026-12-02. Until then the owner tested by hand). Builder agents write the code
 and run only static checks that touch nothing live (`tsc`, lint). They do not
 start the stack, run migrations or seeds, run end-to-end tests, or read or write
-`.env.local`, `.env.staging`, `.env.production` or `.env.keys` (CLAUDE.md §11).
+`.env.local`, `.env.staging`, `.env.production` or `.env.keys` (CLAUDE.md section 11).
 A story is `done` when the runtime tests passed and the owner and the
 product-owner have accepted it, the product-owner having matched the evidence
 to every acceptance criterion. Code bar: readable
@@ -67,8 +67,8 @@ hands-on work (keys, env values, Caddy, Resend, Docker cutover).
 
 - **R1 One entry point.** `scripts/koi.ts`, run by bun. Root scripts route
   through it (`"dev": "bun scripts/koi.ts dev"`), so `bun run dev --staging`
-  passes flags through. `bun run koi` with no arguments opens a menu: command →
-  environment → runtime → confirm. With flags, no prompts.
+  passes flags through. `bun run koi` with no arguments opens a menu: command to
+  environment to runtime to confirm. With flags, no prompts.
 - **R2 Non-interactive.** When stdin is not a TTY or `CI=true`, the script never
   prompts. A missing flag or a needed confirmation without `--yes` is an error
   that names the flag.
@@ -84,7 +84,7 @@ hands-on work (keys, env values, Caddy, Resend, Docker cutover).
 - **R5 Runtime.** Default: bun on the host with hot reload. `--docker`: build the
   production image and run it locally (not a dev container). Local Postgres and
   Mailpit always run in Docker. *(Observed 2026-12-02: `dev --docker` reuses
-  `koi-store:local` when it exists and prints when it was built; run
+  `koi-store:local` when it exists and prints when it was built. Run
   `build --local --docker` after app code changes.)*
 - **R6 Matrix.** A cell marked "no" exits with an error before anything runs.
 
@@ -92,15 +92,15 @@ hands-on work (keys, env values, Caddy, Resend, Docker cutover).
   |---|---|---|---|
   | `dev` | yes | no | no |
   | `build` | yes | yes | yes |
-  | `deploy` | no | yes | yes; type `production` to confirm, or `--yes` in CI |
-  | `migrate` | yes | yes, with confirm | yes; R17 backup first, then confirm |
+  | `deploy` | no | yes | yes. Type `production` to confirm, or `--yes` in CI |
+  | `migrate` | yes | yes, with confirm | yes. R17 backup first, then confirm |
   | `seed` | yes | yes, with confirm | no |
-  | `db:copy` (production → staging) | no | yes | no |
+  | `db:copy` (production to staging) | no | yes | no |
   | `mobile` | yes | yes | yes |
   | `env:edit` / `env:check` | yes | yes | yes |
   | `setup` (`bun install`) | yes | no | no |
 
-  `setup` is local only because it installs on this host; Docker builds install
+  `setup` is local only because it installs on this host. Docker builds install
   inside the image (R9).
 - **R7 Env check.** `env:check` decrypts the chosen env file and fails, listing
   every key in `.env.template` that the file lacks. An empty value counts as
@@ -110,11 +110,11 @@ hands-on work (keys, env values, Caddy, Resend, Docker cutover).
   is how a failing check is fixed (amended, owner 2026-12-02, `env-tooling-Q11`).
 - **R8 Env files.** `.env.template` (names only, committed), `.env.local`,
   `.env.staging`, `.env.production` (encrypted, committed), `.env.keys`
-  (gitignored; also in the owner's password manager). CI later reads
+  (gitignored, also in the owner's password manager). CI later reads
   `DOTENV_PRIVATE_KEY_STAGING` / `DOTENV_PRIVATE_KEY_PRODUCTION`. The per-workspace
   `.env` files of the Koi workspaces (`packages/api`, `apps/storefront-koi`,
-  `apps/admin-koi`, `apps/storefront-nuxt`) are retired; `env:check` warns
-  while one still exists.
+  `apps/admin-koi`, `apps/storefront-nuxt`) are retired. `env:check` warns
+  While one still exists.
 - **R9 `NODE_AUTH_TOKEN`.** Comes from the env file. `setup` injects it into
   `bun install`. Docker gets it as the existing build secret
   (`--mount=type=secret,id=node_auth_token`).
@@ -127,38 +127,38 @@ hands-on work (keys, env values, Caddy, Resend, Docker cutover).
   `STOREFRONT_REVALIDATE_URL`, `STOREFRONT_REVALIDATE_SECRET` and
   `ORPHAN_KTP_RETENTION_DAYS`, where an empty value has a meaning (amended,
   owner 2026-12-02, `env-tooling-Q12`). Each service
-  lists only the variables it needs; no `env_file`. `NEXT_PUBLIC_*` values are
+  lists only the variables it needs. No `env_file`. `NEXT_PUBLIC_*` values are
   present at build time, so the image is built per environment
   (`koi-store:local`, `koi-store:staging`, `koi-store:production`).
 - **R12 Separation.** Each environment has its own database and its own
   `PII_ENCRYPTION_KEY`. Which holds what (owner, 2026-12-02, revised): the
   `koi-store` database and the current PII key stay production's, on the
   existing `koi-store_pg_data` volume. Staging gets a new database on its own
-  volume (project `koi-staging`) and a new PII key; it never mounts
+  volume (project `koi-staging`) and a new PII key. It never mounts
   `koi-store_pg_data` or the production upload volumes. Local already has its
   own (US-114). `db:copy` fills staging from `koi-store`.
 - **R13 Ports.** Staging and production publish no Postgres or Mailpit port.
-  Local uses the host ports below. Mailpit is local only; staging mail goes
+  Local uses the host ports below. Mailpit is local only. Staging mail goes
   through Resend.
 - **R14 Hosts.** This host runs local, staging and production. Since the
   cutover (2026-12-02, owner's go-ahead) production is the `koi-production`
-  compose project. The old `koi-prod` containers were removed the same day; its
+  compose project. The old `koi-prod` containers were removed the same day. Its
   external volumes (`koi-store_pg_data`, `koi-prod_api_static`,
   `koi-prod_api_private`) stay and are used by `koi-production`. Staging runs
   alongside.
-- **R15 Docs.** CLAUDE.md §5, §6 and §11 are updated when the release ships
+- **R15 Docs.** CLAUDE.md section 5, section 6 and section 11 are updated when the release ships
   (D-083).
 - **R16 Key custody** (owner, 2026-12-02).
   - `.env.keys` is kept in the owner's password manager, ideally in two places.
     GitHub Secrets is not a backup: a stored secret can't be read back.
   - `PII_ENCRYPTION_KEY` for staging and production is also its own item in the
-    password manager. Losing it makes encrypted KTP data unreadable for good;
-    every other value can be rebuilt or rotated.
+    password manager. Losing it makes encrypted KTP data unreadable for good.
+    Every other value can be rebuilt or rotated.
   - `DOTENV_PRIVATE_KEY_PRODUCTION` lives only in the password manager, in CI
     secrets and in `.env.keys` on this host, which is also production (amended,
     owner 2026-12-02, `env-tooling-Q13`). It is never copied to another dev
     machine.
-  - Lost key: re-create that env file with a new key; no rotation needed.
+  - Lost key: re-create that env file with a new key. No rotation needed.
     Leaked key: rotate every secret in that environment, because the
     ciphertext stays in git history forever.
 - **R17 Production backups** (owner, 2026-12-02, `env-tooling-Q2`).
@@ -171,7 +171,7 @@ hands-on work (keys, env values, Caddy, Resend, Docker cutover).
   `load-module-database-config` `getDefaultDriverOptions`). Against a Postgres
   without TLS the migration hangs about 10 s per connection check and fails
   ("Could not connect to the database while running migrations"). Staging and
-  production both use `?sslmode=disable`; `.env.template` says so.
+  production both use `?sslmode=disable`. `.env.template` says so.
 - **R19 Unique internal alias** (owner, 2026-12-02, after the incident under
   Data and migration). Every stack shares the external `web` network, so a bare
   service name such as `api` can resolve to another environment's container.
@@ -199,7 +199,7 @@ new one. The builder confirms each consumer in code before mapping it.
 | API names unchanged | api | `DATABASE_URL`, `STORE_CORS`, `ADMIN_CORS`, `VENDOR_CORS`, `AUTH_CORS`, `REDIS_URL`, `JWT_SECRET`, `COOKIE_SECRET`, `MERCUR_VENDOR_URL`, `STOREFRONT_REVALIDATE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `PII_ENCRYPTION_KEY`, `ORPHAN_KTP_RETENTION_DAYS`, `FILE_BACKEND_URL` |
 
 Dropped: `NEXT_PUBLIC_STRIPE_KEY` (in the storefront-koi template, read by no
-Koi app). CORS lists and `FILE_BACKEND_URL` repeat the URLs above; dotenvx
+Koi app). CORS lists and `FILE_BACKEND_URL` repeat the URLs above. dotenvx
 variable expansion (`${STOREFRONT_URL}`) can keep one value (to verify in
 T-113.2).
 
@@ -232,26 +232,26 @@ covers one label only, so staging uses single-label names (approved,
 
 | Env | Storefront | Admin | API | Upstream |
 |---|---|---|---|---|
-| local | `koi-dev.sunar.dev` | `koi-backoffice-dev.sunar.dev` | `api.koi-dev.sunar.dev` | `host.docker.internal:3003/3002/9000` (storefront is Nuxt; `env-tooling-Q5`, `-Q10`). storefront-koi (`:3001`) has no public route, localhost only |
+| local | `koi-dev.sunar.dev` | `koi-backoffice-dev.sunar.dev` | `api.koi-dev.sunar.dev` | `host.docker.internal:3003/3002/9000` (storefront is Nuxt. `env-tooling-Q5`, `-Q10`). storefront-koi (`:3001`) has no public route, localhost only |
 | staging | `koi-staging.sunar.dev` | `koi-backoffice-staging.sunar.dev` | `api-koi-staging.sunar.dev` | aliases `koi-staging-storefront:3001`, `koi-staging-admin:3002`, `koi-staging-api:9000` on `web` |
 | production | `koi.sunar.dev` | `koi-backoffice.sunar.dev` | `api.koi.sunar.dev` | project `koi-production` since the 2026-12-02 cutover: aliases `koi-storefront:3001`, `koi-admin:3002`, `koi-api:9000` on `web` (the same aliases `koi-prod` had, so Caddy did not change) |
 
 ## Changes to earlier releases
 
-- `mvp`, and CLAUDE.md §5: "Dev and prod share one Postgres (`koi-store`,
+- `mvp`, and CLAUDE.md section 5: "Dev and prod share one Postgres (`koi-store`,
   `127.0.0.1:5432`)". New: each environment has its own database (D-083).
-- CLAUDE.md §5: Mailpit on `1025`/`8025` for everything. New: Mailpit is local
-  only, on `1026`/`8026`; staging mail goes through Resend (D-083, extends
+- CLAUDE.md section 5: Mailpit on `1025`/`8025` for everything. New: Mailpit is local
+  only, on `1026`/`8026`. Staging mail goes through Resend (D-083, extends
   D-013).
-- CLAUDE.md §5: deploy with
+- CLAUDE.md section 5: deploy with
   `docker compose --env-file .env.prod -f compose.prod.yaml up -d --build`. New:
   `bun run koi deploy --staging` (D-083).
-- CLAUDE.md §11: per-workspace `.env` files, `.env.template` per workspace. New:
+- CLAUDE.md section 11: per-workspace `.env` files, `.env.template` per workspace. New:
   one root `.env.template`, encrypted `.env.<env>` files (D-083).
 - `mvp` code: `compose.prod.yaml` publishes Postgres for host dev and holds
-  literal values; the old `Dockerfile.prod` `ARG`s had defaults. Both change
+  literal values. The old `Dockerfile.prod` `ARG`s had defaults. Both change
   (R11, R13). `Dockerfile.prod` was renamed to `Dockerfile` on 2026-12-02 with
-  no behavioural effect; image tags are unchanged.
+  no behavioural effect. Image tags are unchanged.
 
 ## Technical approach
 
@@ -278,7 +278,7 @@ per-workspace `.env` files (agents never touch `.env` files).
 
 **Known mechanics:**
 - Turbo strips env vars not listed in `turbo.json` `passThroughEnv`
-  (CLAUDE.md §5). The list moves to the R10 names.
+  (CLAUDE.md section 5). The list moves to the R10 names.
 - Staging Postgres is not published, so `migrate` and `seed` on staging run in a
   one-off container from the staging image on the staging network.
 - Staging mail: the backend registers its SMTP provider only when `SMTP_HOST` is
@@ -286,7 +286,7 @@ per-workspace `.env` files (agents never touch `.env` files).
   and Resend offers SMTP at `smtp.resend.com`. So staging likely needs only
   `SMTP_*` values and no code. **To verify** on the first staging send (port,
   `SMTP_SECURE`, auth).
-- `.dockerignore` excludes `.env`, `**/.env`, `.env.prod` today; it must also
+- `.dockerignore` excludes `.env`, `**/.env`, `.env.prod` today. It must also
   exclude `.env.*` and `.env.keys`.
 - `.gitignore` ignores `.env.local` and `.env.production.local` today. It must
   stop ignoring `.env.local`, keep ignoring plain `.env` files, and ignore
@@ -318,36 +318,36 @@ No schema change. The upgrade moves data and files, never deletes them.
    the owner's cutover (step 5). `migrate --production` backs up per R17.
 4. **Staging** (revised `env-tooling-Q1`): a new database on its own
    `koi-staging` volume and a new PII key. It never mounts `koi-store_pg_data`
-   or the production upload volumes; staging uploads start empty. `db:copy`
-   fills the database from `koi-store` (US-118); copied PII stays encrypted
+   or the production upload volumes. Staging uploads start empty. `db:copy`
+   fills the database from `koi-store` (US-118). Copied PII stays encrypted
    under the production key and cannot be read on staging, accepted (`-Q8`).
-   `koi-prod` keeps running; staging runs alongside it.
+   `koi-prod` keeps running. Staging runs alongside it.
 5. **Cutover** (US-120, done 2026-12-02 on the owner's explicit go-ahead):
-   permanent backup `~/koi-backups/production/koi-store-pre-cutover.sql.gz`;
-   the five `koi-prod` containers stopped, not removed, no volume touched;
+   permanent backup `~/koi-backups/production/koi-store-pre-cutover.sql.gz`.
+   The five `koi-prod` containers stopped, not removed, no volume touched.
    `deploy --production` started `koi-production` on `koi-store_pg_data` and
    `koi-prod_api_static` / `koi-prod_api_private`, with the same PII key, JWT
    and cookie secrets (nobody signed out). About 60 s downtime. Rollback is no
    longer a container restart: the five `koi-prod` containers were removed the
    same day (the external volumes stay). Rollback means restoring
-   `~/koi-backups/production/koi-store-pre-cutover.sql.gz`; that backup is
-   never pruned. The owner confirmed production the same day;
+   `~/koi-backups/production/koi-store-pre-cutover.sql.gz`. That backup is
+   never pruned. The owner confirmed production the same day.
    `compose.prod.yaml` and `.env.prod.template` are removed (T-120.5). The
-   plain, gitignored `.env.prod` is only a lingering local copy; deleting it is
-   owner hygiene and nothing reads it. Production mail now goes through Resend;
-   the old Mailpit inbox on `8025` is gone.
+   plain, gitignored `.env.prod` is only a lingering local copy. Deleting it is
+   owner hygiene and nothing reads it. Production mail now goes through Resend.
+   The old Mailpit inbox on `8025` is gone.
 6. **Incident (2026-12-02, before the cutover):** staging's api also answered to
    `api` on `web`, and `koi-prod`'s admin called `http://api:9000`, so admin
    server calls could reach staging. Fixed by pointing the admin at
    `http://koi-api:9000` and staging at `http://koi-staging-api:9000`. The
-   staging api logs at hand showed 0 requests from production admin; earlier
+   staging api logs at hand showed 0 requests from production admin. Earlier
    logs were gone, so earlier impact can't be proven either way. Led to R19.
 
 ## Milestones
 
 1. Entry point and env files, local (US-113)
 2. Local database and mail of its own (US-114)
-3. Docker files without values; production image locally (US-115, US-116)
+3. Docker files without values. Production image locally (US-115, US-116)
 4. Staging on this host, alongside `koi-prod` (US-117)
 5. Copy production to staging (US-118)
 6. Mobile build (US-119)
@@ -366,7 +366,7 @@ None open.
 - [x] env-tooling-Q1 **a, revised.** Original answer made `koi-store` and the
   current PII key staging's. Superseded: production keeps the `koi-store`
   database, the current PII key and the existing upload volumes. Staging gets a
-  new database on its own volume and a new PII key; staging uploads start
+  new database on its own volume and a new PII key. Staging uploads start
   empty. Local starts fresh with a new key. Nothing is deleted. (US-117,
   US-118)
 - [x] env-tooling-Q2 **a.** Production runs on this Linux host. `migrate
@@ -391,7 +391,7 @@ None open.
   keep their own `.env` and stay outside the script. (US-121)
 - [x] env-tooling-Q10 **b.** Local is browsed through the `*-dev.sunar.dev`
   routes. Done by the orchestrator: Caddy `koi-dev.sunar.dev` now proxies
-  `:3003` (Nuxt); admin `:3002` and API `:9000` unchanged; all three answered
+  `:3003` (Nuxt). Admin `:3002` and API `:9000` unchanged. All three answered
   (200/307/200). `.env.local` has `BACKEND_PUBLIC_URL=https://api.koi-dev.sunar.dev`,
   `STOREFRONT_URL=https://koi-dev.sunar.dev`, and that origin in `STORE_CORS`,
   `VENDOR_CORS`, `AUTH_CORS` (the preflight rejected it before). (Subdomains)
@@ -399,6 +399,6 @@ None open.
   `env:check` first.
 - [x] env-tooling-Q12 **a.** R11 amended: `${VAR?…}` (must be set, may be empty)
   for `SMTP_*`, `STOREFRONT_REVALIDATE_URL`, `STOREFRONT_REVALIDATE_SECRET`,
-  `ORPHAN_KTP_RETENTION_DAYS`; every other compose key keeps `${VAR:?…}`.
+  `ORPHAN_KTP_RETENTION_DAYS`. Every other compose key keeps `${VAR:?…}`.
 
 Full options per question: `stories.md`, Open questions.
