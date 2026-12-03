@@ -977,6 +977,133 @@ export async function seedAdminUser(container: MedusaContainer) {
 }
 
 /**
+ * T-020.9 follow-up (owner decision, 2026-12-03). Every seeded seller is a
+ * customer too. Medusa's `authenticate()` keys on email/password alone, so a
+ * seller's seeded identity can mint a customer token — but `/store/customers/me`
+ * then 401s because that identity names no customer. A customer row with its
+ * wallet makes the same login work on `/akun`, and D-003 wants both ids on the
+ * one identity.
+ *
+ * Reads sellers from the database rather than the config list, so farms added
+ * by other seed steps (for example `seedAdminDemo`) are covered too. Idempotent:
+ * the customer lookup and the wallet workflow's own guard skip what exists, and
+ * the metadata merge only writes when a key is missing. Runs on every seed,
+ * including the already-seeded early-return path.
+ */
+export async function seedSellerCustomers(container: MedusaContainer) {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
+  const query = container.resolve(ContainerRegistrationKeys.QUERY);
+  const authModuleService = container.resolve(Modules.AUTH);
+
+  const { data: sellers } = await query.graph({
+    entity: "seller",
+    fields: ["id", "name", "email", "metadata"],
+  });
+  // Deterministic phone suffixes regardless of query ordering.
+  const sorted = [...sellers].sort((a, b) =>
+    String(a.email ?? "").localeCompare(String(b.email ?? ""))
+  );
+
+  for (const [index, seller] of sorted.entries()) {
+    const email = seller.email as string | undefined;
+    if (!email) {
+      logger.info(`Seller ${seller.id} has no email, skipping customer seeding.`);
+      continue;
+    }
+
+    const { data: members } = await query.graph({
+      entity: "member",
+      fields: ["id"],
+      filters: { email },
+    });
+    const memberId = members[0]?.id as string | undefined;
+    if (!memberId) {
+      logger.info(
+        `Seller ${email} has no member yet, skipping customer seeding.`
+      );
+      continue;
+    }
+
+    const { data: customers } = await query.graph({
+      entity: "customer",
+      fields: ["id"],
+      filters: { email },
+    });
+    const authIdentityId = await authIdentityFor(container, email);
+    const identity = await authModuleService.retrieveAuthIdentity(
+      authIdentityId
+    );
+
+    let customerId = customers[0]?.id as string | undefined;
+    const metadataCustomerId = identity.app_metadata?.customer_id as
+      | string
+      | undefined;
+    if (!customerId && metadataCustomerId) {
+      // The identity names a customer the customer table does not have. Creating
+      // one would throw on the duplicate key; writing undefined would corrupt
+      // the metadata. Fail loudly so the bad row is fixed.
+      throw new Error(
+        `Seller ${email} has customer_id ${metadataCustomerId} on its auth identity but no customer row.`
+      );
+    }
+
+    if (!customerId) {
+      // `createCustomerAccountWorkflow` stores customer_id on the identity and
+      // throws if one is already there, which the guard above rules out.
+      const { result: created } = await createCustomerAccountWorkflow(
+        container
+      ).run({
+        input: {
+          authIdentityId,
+          customerData: {
+            email,
+            first_name: String(seller.name).split(" ")[0],
+            last_name:
+              (seller.metadata as { kind?: string } | null)?.kind === "farm"
+                ? "Farm"
+                : "Shop",
+            // D-043: the column holds ciphertext. Deterministic per seller so
+            // the same profile is written when it is missing.
+            phone: encryptPii(
+              `0812${String(index + 1).padStart(8, "0")}`
+            ) as string,
+          },
+        },
+      });
+      customerId = created.id;
+    }
+
+    // D-011: creates only when name and phone are complete, else a no-op.
+    await createCustomerWalletWorkflow(container).run({
+      input: { customer_id: customerId },
+    });
+
+    // D-003: both ids on the one identity. Each account workflow set its own
+    // key; the merge keeps any other key a future step stores there.
+    if (
+      !identity.app_metadata?.customer_id ||
+      !identity.app_metadata?.member_id
+    ) {
+      await authModuleService.updateAuthIdentities({
+        id: authIdentityId,
+        app_metadata: {
+          ...identity.app_metadata,
+          customer_id: customerId,
+          member_id: memberId,
+        },
+      });
+    }
+
+    // The member exists, so a seller with no customer id left is inconsistent.
+    if (!customerId) {
+      throw new Error(`Seller ${email} has a member but no customer id.`);
+    }
+  }
+
+  logger.info(`Finished seeding customers for ${sorted.length} sellers.`);
+}
+
+/**
  * T-020.9. One auth identity with both actors (D-003): the customer row with
  * its wallet, and the member + open seller the seller loop already created for
  * `DEMO_FARMER.email`. Runs before the seller guard, so a database that already
@@ -1405,6 +1532,8 @@ export default async function seedKoiData({ container }: ExecArgs) {
     // The live auction and the admin-koi queues (owner request 2026-11-27).
     await seedLots({ container });
     await seedAdminDemo(container);
+    // T-020.9 follow-up: after seedAdminDemo, so its farms are covered too.
+    await seedSellerCustomers(container);
     logger.info("Finished seeding.");
     return;
   }
@@ -1953,4 +2082,7 @@ export default async function seedKoiData({ container }: ExecArgs) {
   // Owner request (2026-11-27): the live auction and every admin-koi queue.
   await seedLots({ container });
   await seedAdminDemo(container);
+  // T-020.9 follow-up: every seller in the database gets a customer row. Runs
+  // last so farms added by earlier seed steps are covered too.
+  await seedSellerCustomers(container);
 }
