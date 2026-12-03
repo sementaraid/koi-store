@@ -67,6 +67,23 @@ encrypted with dotenvx. Never edit them by hand. To change a value, run:
 bun run koi env:edit --local set KEY VALUE
 ```
 
+### After pulling from main
+
+```bash
+bun run koi setup             # dependencies may have changed
+bun run koi migrate --local   # apply new migrations
+bun run koi dev               # compose recreates changed local services
+```
+
+A service added to `compose.local.yaml` is created by the next `dev`, `migrate`, or `seed`, because they run `docker compose up --wait`. Run `bun run koi env:check --local` for new variable names. If `REDIS_URL` is empty, the API falls back to in-memory modules instead of Redis.
+
+If you run the apps in Docker with `dev --docker`, the image is not rebuilt automatically. Stop host dev first, because ports 9000, 3002, and 3003 must be free.
+
+```bash
+bun run koi build --local --docker   # rebuild koi-store:local from main
+bun run koi dev --docker
+```
+
 ## Commands
 
 | Task | Command |

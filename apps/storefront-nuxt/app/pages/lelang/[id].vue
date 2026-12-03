@@ -31,7 +31,7 @@ const name = computed(() => {
   const current = lot.value
   if (!current) return ''
   const label = current.title ?? current.variety ?? `Lot #${String(current.lot_number).padStart(2, '0')}`
-  return current.size_cm ? `${label} · ${current.size_cm} cm` : label
+  return withSize(label, current.size_cm)
 })
 const price = computed(() => {
   const current = lot.value

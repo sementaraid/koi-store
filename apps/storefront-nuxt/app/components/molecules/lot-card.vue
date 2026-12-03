@@ -3,9 +3,7 @@ import type { HomeLot } from '~/utils/home-data'
 
 const props = defineProps<{ lot: HomeLot }>()
 
-const name = computed(() =>
-  props.lot.sizeCm ? `${props.lot.title} · ${props.lot.sizeCm} cm` : props.lot.title,
-)
+const name = computed(() => withSize(props.lot.title, props.lot.sizeCm))
 const closingSoon = computed(() => endsWithinADay(props.lot.endsInMinutes))
 </script>
 

@@ -6,7 +6,7 @@ const props = defineProps<{ row: MyBidRow; now: number }>()
 
 const title = computed(() => {
   const label = props.row.lot.title ?? props.row.lot.variety ?? 'Lot'
-  return props.row.lot.size_cm ? `${label} · ${props.row.lot.size_cm} cm` : label
+  return withSize(label, props.row.lot.size_cm)
 })
 const currentPrice = computed(() => props.row.lot.current_price ?? props.row.lot.ob)
 const remaining = computed(() => Date.parse(props.row.lot.end_time) - props.now)

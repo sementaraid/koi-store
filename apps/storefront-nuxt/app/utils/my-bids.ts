@@ -1,4 +1,5 @@
 import type { MyBidRow, WonLotRow } from './account'
+import { withSize } from './lots'
 import type { InferClient } from '@mercurjs/client'
 import type { Routes } from '@acme/api/_generated'
 
@@ -96,7 +97,7 @@ export const claimRemedyLabel = (remedy: string) => {
 
 export const wonLotTitle = (lot: Pick<WonLotRow, 'product' | 'variety' | 'size_cm'>) => {
   const label = lot.product.title ?? lot.variety ?? 'Lot'
-  return lot.size_cm ? `${label} · ${lot.size_cm} cm` : label
+  return withSize(label, lot.size_cm)
 }
 
 export const bidLotNumberLabel = (number?: number | null) =>

@@ -1,4 +1,4 @@
-import { lotLabel, type StoreLot } from './lots'
+import { lotLabel, withSize, type StoreLot } from './lots'
 
 export type AuctionTab = 'live' | 'upcoming' | 'results'
 
@@ -72,8 +72,7 @@ export const AUCTION_TABS: { id: AuctionTab; label: string; short: string }[] = 
 export const toAuctionTab = (value: unknown): AuctionTab =>
   AUCTION_TABS.some((tab) => tab.id === value) ? (value as AuctionTab) : 'live'
 
-export const lotName = (lot: AuctionLot) =>
-  lot.sizeCm ? `${lot.title} · ${lot.sizeCm} cm` : lot.title
+export const lotName = (lot: AuctionLot) => withSize(lot.title, lot.sizeCm)
 
 export const lotNumberLabel = (lot: AuctionLot) => `Lot ${String(lot.number).padStart(2, '0')}`
 
