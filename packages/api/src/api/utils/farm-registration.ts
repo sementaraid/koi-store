@@ -3,21 +3,12 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { z } from "@medusajs/framework/zod"
 import { decryptPii } from "../../utils/pii-crypto"
 
-// US-020 (T-020.1/T-020.5/T-020.6/T-020.7/T-020.8). Shared by the route
-// middleware and the `createSellerAccountWorkflow` validate hook.
 
-// T-020.5: the KTP photo is uploaded with access "private" (D-017/D-018), so
-// its provider key starts with "private-". A URL or public key is refused.
 export const KTP_FILE_KEY_PREFIX = "private-"
 
 export const FARM_NIK_PATTERN = /^\d{16}$/
-// Up to six farm photos in one registration; enough for the admin review.
 export const FARM_PHOTO_MAX = 6
 
-// T-020.1: the farm's Custom Fields (Mercur custom-fields doc), carried under
-// `additional_data` on POST /vendor/sellers. Registered with
-// `additionalDataValidator` so Mercur's WithAdditionalData schema accepts the
-// keys; the values are persisted by the `sellerAccountCreated` hook.
 export const FarmRegistrationAdditionalData = {
   ktp_photo_key: z
     .string()
@@ -50,9 +41,6 @@ type RegistrationBody = {
 const hasText = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0
 
-// AC1 (D-017): the location, bank account and KTP identity are required.
-// Mercur already requires name and email. Called inside the workflow's
-// `validate` hook, so it aborts before any seller or member is written.
 export const assertFarmRegistrationFields = (input: RegistrationBody) => {
   const missing: string[] = []
 
@@ -70,8 +58,6 @@ export const assertFarmRegistrationFields = (input: RegistrationBody) => {
 
   const farm = input.additional_data ?? {}
   if (!hasText(farm.ktp_photo_key)) missing.push("additional_data.ktp_photo_key")
-  // D-043: the NIK may arrive already encrypted (the write middleware runs
-  // before this workflow hook), so check its plaintext.
   const nik = decryptPii(farm.ktp_nik as string | null | undefined)
   if (!hasText(nik) || !FARM_NIK_PATTERN.test(nik)) {
     missing.push("additional_data.ktp_nik (16 digits)")
@@ -88,11 +74,6 @@ export const assertFarmRegistrationFields = (input: RegistrationBody) => {
   }
 }
 
-// T-020.8 (D-008/D-016): the farm's WhatsApp number is the customer's
-// registration phone, copied from the customer record, never from the body. A
-// phone in the body is overwritten (ignored). Runs after Mercur's body
-// validator on the same matcher, so it edits the validated body the route
-// reads, and before the workflow.
 export const copyCustomerPhoneToSeller = async (
   req: MedusaRequest & { auth_context?: { app_metadata?: Record<string, unknown> } },
   _res: unknown,
@@ -138,8 +119,6 @@ export const copyCustomerPhoneToSeller = async (
       )
     }
 
-    // D-043: the customer's phone column is ciphertext; the seller row wants
-    // the same envelope, so it is copied as-is (encryptPii leaves it alone).
     body.phone = customer.phone
     next()
   } catch (error) {

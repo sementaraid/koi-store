@@ -18,15 +18,10 @@ import { openClaimWorkflow } from "../../src/workflows/open-claim"
 
 jest.setTimeout(120 * 1000)
 
-// US-054 T-054.1a (AC1, AC2, AC4, D-018, D-055, mvp-Q44 a): the winner opens
-// one dead-on-arrival claim on a delivered lot, inside the claim window
-// (claim_window_hours, default 4), with an unboxing video and a remedy.
-// Another customer is 404; every rule is a 409/400 and writes no row or file.
 
 const HOUR = 60 * 60 * 1000
 const MB = 1024 * 1024
 
-// A tiny non-empty "video"; the provider only stores bytes.
 const VIDEO = Buffer.from("fake-mp4-bytes-for-the-unboxing-claim")
 
 type HttpError = { response: { status: number } }
@@ -51,7 +46,6 @@ const jwt = (container: MedusaContainer, actor_id: string) => {
   )
 }
 
-// multipart/form-data, the shape the storefront sends.
 const form = (fields: {
   remedy?: string
   file?: { data: Buffer; type: string; name: string }
@@ -103,9 +97,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A closed auction with one lot in the given status, won by `winner`.
-    // T-054.1 readiness: the paid/delivered routes are parked, so the spec
-    // seeds through the module service.
     const wonLot = async (
       status: LotStatus,
       winnerId: string,
@@ -177,7 +168,6 @@ medusaIntegrationTestRunner({
       expect(new Date(res.data.claim.opened_at).getTime()).toBeGreaterThanOrEqual(
         before - 1000
       )
-      // D-018: never the key or a URL.
       expect(JSON.stringify(res.data)).not.toContain("private-")
 
       const rows = await moderation().listClaims({ lot_id: lotId })
@@ -190,7 +180,6 @@ medusaIntegrationTestRunner({
       })
       expect(rows[0].video_file_key).toMatch(/^private-.*unboxing\.mp4$/)
 
-      // The private bytes are readable through the File Module, outside static/.
       const bytes = await getContainer()
         .resolve(Modules.FILE)
         .getAsBuffer(rows[0].video_file_key)
@@ -214,7 +203,6 @@ medusaIntegrationTestRunner({
       ])
       try {
         const winner = await customer()
-        // Same 5-hour-old lot: refused by the 4 h default, allowed by 8 h.
         const lotId = await wonLot("delivered", winner.id, 5 * HOUR)
         const res = await postClaim(
           winner.headers,
@@ -350,7 +338,6 @@ medusaIntegrationTestRunner({
         .mockImplementationOnce(async (data: unknown) => {
           const created = await createFiles(data as never)
           uploadedKey = created[0].id
-          // uploadFilesStep maps the result, so keep the array shape.
           return created as never
         })
       const claimSpy = jest

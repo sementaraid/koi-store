@@ -12,7 +12,6 @@ import {
 
 jest.setTimeout(120 * 1000)
 
-// 1x1 PNG.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
@@ -36,7 +35,6 @@ const form = (
 
 const png = { data: PNG, type: "image/png", name: "foto.png" }
 
-// The member token's claims, decoded without a jwt dependency.
 const claimsOf = (token: string) => {
   const [, payload] = token.split(".")
   return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
@@ -60,9 +58,6 @@ type HttpError = { response: { status: number; data: unknown } }
 const statusOf = (p: Promise<unknown>) =>
   p.then(() => 200).catch((e: HttpError) => e.response.status)
 
-// US-020, T-020.1/T-020.5/T-020.6/T-020.7/T-020.8. The full registration
-// sequence the storefront runs: customer sign-up, member sign-in, upload KTP and
-// a farm photo, POST /vendor/sellers, then member sign-in again.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -70,11 +65,6 @@ medusaIntegrationTestRunner({
     let apiKey: string
     let storeHeaders: Record<string, string>
 
-    // The Custom Fields module creates `seller_custom_fields` when the app is
-    // migrated (`medusa db:migrate`). The test runner migrates in
-    // migrationOnly mode, where module loaders (and the table sync) don't run,
-    // so the suite creates the same table first; the runner snapshots it as
-    // part of this suite's template.
     beforeAll(async () => {
       const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`
@@ -161,8 +151,6 @@ medusaIntegrationTestRunner({
       const token = await memberToken(email, password)
       const customerToken = await signIn("customer", email, password)
 
-      // The registration photos, uploaded as the customer before the seller
-      // exists (T-020.5).
       const ktp = await upload("ktp", png, customerToken)
       const farmPhoto = await upload("farm", png, customerToken)
 
@@ -182,7 +170,6 @@ medusaIntegrationTestRunner({
     it("registers a farm, copies the phone and saves the private KTP fields (AC1, AC2, AC4)", async () => {
       const { email, password, body } = await registeredFarm()
 
-      // The body's phone is ignored: D-016 says the registration phone wins.
       const response = await api.post(
         "/vendor/sellers",
         { ...body, phone: "+620000000000" },
@@ -204,12 +191,10 @@ medusaIntegrationTestRunner({
       expect(submitted.ktp_photo_key).toMatch(/^private-/)
       expect(stored).toMatchObject({
         ktp_photo_key: submitted.ktp_photo_key,
-        // US-092 T-092.1 (D-043): the NIK column holds ciphertext.
         ktp_nik: expect.stringMatching(/^enc:v1:/),
         farm_photo_urls: submitted.farm_photo_urls,
       })
 
-      // AC2: the same credentials sign in as a member again, now with the actor.
       const reLogin = await memberToken(email, password)
       const claims = claimsOf(reLogin)
       const { data: members } = await container
@@ -228,7 +213,6 @@ medusaIntegrationTestRunner({
       const ktp = await upload("ktp", png, customerToken)
       expect(ktp.status).toEqual(200)
       expect(ktp.data.file_key).toMatch(/^private-/)
-      // No URL for a private file (D-017/D-018).
       expect(ktp.data.url).toBeUndefined()
 
       const farm = await upload("farm", png, customerToken)
@@ -236,7 +220,6 @@ medusaIntegrationTestRunner({
       expect(farm.data.file_key).not.toMatch(/^private-/)
       expect(farm.data.url).toMatch(/^http/)
 
-      // Only images, only customers.
       expect(await statusOf(upload("ktp", { data: Buffer.from("x"), type: "text/plain", name: "a.txt" }, customerToken))).toEqual(400)
       expect(await statusOf(upload("ktp", { data: Buffer.alloc(5 * 1024 * 1024 + 1), type: "image/png", name: "big.png" }, customerToken))).toEqual(400)
       expect(await statusOf(upload("paspor", png, customerToken))).toEqual(400)
@@ -276,7 +259,6 @@ medusaIntegrationTestRunner({
           headers: { ...storeHeaders, authorization: `Bearer ${bearer}` },
         }))
 
-      // AC1: each required field individually.
       expect(await post(registrationBody({ email, member_email: email, address: undefined }))).toEqual(400)
       expect(
         await post(
@@ -315,7 +297,6 @@ medusaIntegrationTestRunner({
         )
       ).toEqual(400)
 
-      // Nothing was created by the refused requests.
       const { data: sellers } = await getContainer()
         .resolve(ContainerRegistrationKeys.QUERY)
         .graph({ entity: "seller", fields: ["id"], filters: { email } })
@@ -325,7 +306,6 @@ medusaIntegrationTestRunner({
       const auth = container.resolve(Modules.AUTH)
       const customerModule = container.resolve(Modules.CUSTOMER)
 
-      // A member identity with no customer attached.
       const memberOnlyEmail = `member-only-${Date.now()}@test.dev`
       await auth.register("emailpass", { body: { email: memberOnlyEmail, password } })
       const memberOnlyToken = await memberToken(memberOnlyEmail, password)
@@ -333,7 +313,6 @@ medusaIntegrationTestRunner({
         await post(registrationBody({ email: memberOnlyEmail, member_email: memberOnlyEmail }), memberOnlyToken)
       ).toEqual(400)
 
-      // A customer with no phone.
       const noPhoneEmail = `no-phone-${Date.now()}@test.dev`
       const registered = await auth.register("emailpass", { body: { email: noPhoneEmail, password } })
       const [noPhoneCustomer] = await customerModule.createCustomers([{ email: noPhoneEmail }])
@@ -391,22 +370,12 @@ medusaIntegrationTestRunner({
         }
       }
 
-      // The private key is not served either; the row exists but stays out of
-      // the public response. (Written straight through the service here, so
-      // this row skips the route's encryption middleware.)
       const [stored] = await container
         .resolve<CustomFieldsService>(MercurModules.CUSTOM_FIELDS)
         .list("seller", { seller_id: seller.id }, {})
       expect(stored.ktp_nik).toEqual("3273012345678901")
     })
 
-    // AC5/D-017. The middleware in `src/api/middlewares.ts` strips these
-    // fields on a method-less `/store` matcher precisely so a route that
-    // walks the seller relation (not just /store/sellers itself) can't
-    // surface them. An offer carries `seller_id` as a field-link
-    // (`offer-seller-link.ts`), so `GET /store/offers?fields=+seller.*`
-    // is the concrete path the comment on that matcher calls out; this
-    // proves it, rather than only the direct `/store/sellers` route.
     it("never returns the bank or KTP fields through a store route that walks the seller relation (AC5, D-017)", async () => {
       const container = getContainer()
       const email = `public-seller-offer-${Date.now()}@test.dev`
@@ -433,9 +402,6 @@ medusaIntegrationTestRunner({
         farm_photo_urls: [],
       })
 
-      // An offer row linking to this seller. No FK on `offer` ties it to a
-      // real variant/product/shipping profile, so the row only needs to
-      // exist for the field-walk; this suite never calls createOffersWorkflow.
       const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
       const offerId = `offer_qa_${Date.now()}`
       await pg.raw(
@@ -485,14 +451,12 @@ medusaIntegrationTestRunner({
 
       const fresh = await memberToken(email, password)
 
-      // The member's sellers list carries the seller status.
       const list = await api.get("/vendor/sellers", {
         headers: { ...storeHeaders, authorization: `Bearer ${fresh}` },
       })
       expect(list.status).toEqual(200)
       expect(list.data.seller_members[0].seller.status).toEqual("pending_approval")
 
-      // The seller's own record too; status_reason is requestable (US-021).
       const me = await api.get(`/vendor/sellers/me?fields=+status_reason`, {
         headers: {
           ...storeHeaders,

@@ -18,19 +18,6 @@ import { createWalletAdjustmentWorkflow } from "../workflows/create-wallet-adjus
 import { authIdentityFor } from "./seed-koi"
 import type { LotKoiFields } from "./seed-lots"
 
-/*
- * US-099 QA fixture (owner-authorized 2026-11-24). A separate, clearly marked
- * live auction plus a funded test customer, so qa can join and bid without
- * touching the demo auction. Dev and prod share one database: everything here
- * is visible on production and is removed by the admin cancel flow (US-091).
- *
- * Auction and lots: direct module writes like seed-lots.ts. Products go
- * through the product workflow. The balance goes through the admin
- * "Koreksi saldo" workflow (US-013), never a hand-written ledger row.
- *
- * Idempotent: a fixture auction that is still live is kept; the customer, its
- * wallet and the one credit are each created only when missing.
- */
 
 const FARM_EMAIL = "nusantara.nishikigoi@koi.dev"
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@koi.dev"
@@ -42,7 +29,6 @@ const TEST_CUSTOMER = {
   password: "supersecret",
   first_name: "Uji",
   last_name: "QA",
-  // Placeholder, never a real number.
   phone: "080000000099",
 }
 
@@ -106,13 +92,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const auctionService = container.resolve<AuctionModuleService>(AUCTION_MODULE)
 
-  // --- Auction --------------------------------------------------------------
-  // Marker: the auction row has no title/slug column, and `live_stream_url` is
-  // a URL (D-061), not a marker. This fixture owns the products it creates,
-  // whose titles are stable across runs and start with "[UJI] " (only this
-  // script creates that prefix), so a previous run is found through their lots.
-  // Products of a cancelled fixture keep the same titles, hence the status
-  // filter on the auction below.
   const { data: fixtureProducts } = await query.graph({
     entity: "product",
     fields: ["id"],
@@ -164,7 +143,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
     const memberId = seller.members?.[0]?.id
     if (!memberId) throw new Error(`Farm ${FARM_EMAIL} has no member.`)
 
-    // plan.md fee table: Lokal without certificate, join fee Rp100.000.
     const { data: fees } = await query.graph({
       entity: "fee_category",
       fields: ["id", "name", "join_fee"],
@@ -198,8 +176,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
     const categoryId = (categories[0] as { id: string } | undefined)?.id
     if (!categoryId) throw new Error("Category 'Kohaku' not found.")
 
-    // Handles and SKUs carry a run stamp, so a re-run after a cancel never
-    // collides with the previous fixture's products.
     const stamp = Date.now().toString(36)
     const { result: products } = await createProductsWorkflow(container).run({
       input: {
@@ -225,15 +201,12 @@ export default async function seedTestAuction({ container }: ExecArgs) {
         seller_id: seller.id,
         fee_category_id: fee.id,
         start_at: minutesFromNow(-5),
-        // Longer than any lot, so no lot outlives its auction.
         end_at: minutesFromNow(240),
         delivery_method: "courier",
         status: "live",
         listing_fee: 0,
         join_fee: Number(fee.join_fee),
         extend_window_minutes: extendWindow,
-        // The demo auction (seed-lots.ts) carries the US-106 AC3 live link;
-        // this QA fixture stays without one.
         live_stream_url: null,
       },
     ])
@@ -259,7 +232,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
     )
   }
 
-  // --- Test customer --------------------------------------------------------
   const authIdentityId = await authIdentityFor(
     container,
     TEST_CUSTOMER.email,
@@ -279,8 +251,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
           email: TEST_CUSTOMER.email,
           first_name: TEST_CUSTOMER.first_name,
           last_name: TEST_CUSTOMER.last_name,
-          // D-043: the phone column holds ciphertext; scripts skip the HTTP
-          // write middleware.
           phone: encryptPii(TEST_CUSTOMER.phone) as string,
         },
       },
@@ -288,7 +258,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
     customerId = result.id
   }
 
-  // D-011: name + phone complete, so this creates the wallet (or finds it).
   await createCustomerWalletWorkflow(container).run({
     input: { customer_id: customerId },
   })
@@ -302,7 +271,6 @@ export default async function seedTestAuction({ container }: ExecArgs) {
   const walletId = (walletRow as { wallet?: { id: string } } | undefined)?.wallet?.id
   if (!walletId) throw new Error(`Customer ${customerId} has no wallet.`)
 
-  // One credit, ever: skip when this reason is already on the ledger.
   const { data: credited } = await query.graph({
     entity: "wallet_transaction",
     fields: ["id"],

@@ -17,12 +17,6 @@ import type ModerationModuleService from "../../src/modules/moderation/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-058 T-058.3 (AC1, D-002, D-026, D-037, D-042, D-045): the admin's unpaid
-// report queue. Names only; `pay_by` = the lot's closed_at + 24 h; oldest
-// first; `winner_id` reads one winner across all time. D-079 (T-108.7) removed
-// the farmer's write route, so the rows are seeded directly through the module
-// and the vendor response is read-only: legacy rows still show their `unpaid`
-// date until the storefront half (T-108.7a) drops the field.
 
 const HOUR = 60 * 60 * 1000
 const PAY_WINDOW = 24 * HOUR
@@ -63,8 +57,6 @@ medusaIntegrationTestRunner({
     const moderation = () =>
       getContainer().resolve<ModerationModuleService>(MODERATION_MODULE)
 
-    // A farmer as US-020 leaves one. `approve` is off by default, so the farm
-    // is `pending_approval` until a test approves it.
     const registerFarm = async (options: { approve?: boolean } = {}) => {
       const container = getContainer()
       const email = `report-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -107,7 +99,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A winner with a phone set, so a leak would show (D-052).
     const winner = async () => {
       const [row] = await getContainer()
         .resolve(Modules.CUSTOMER)
@@ -128,7 +119,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A closed auction with one lot. `closedAgoMs` null seeds no closed_at.
     const soldLot = async (options: {
       sellerId: string
       winnerId: string | null
@@ -170,9 +160,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // D-079: the farmer can no longer report, but rows written before T-108.7
-    // stay (append-only) and still show their date on the vendor row until
-    // T-108.7a drops the field.
     describe("sold-lot rows gain pay_by and unpaid", () => {
       it("shows pay_by on every closed lot and unpaid only for an existing report row", async () => {
         const farm = await registerFarm({ approve: true })
@@ -182,8 +169,6 @@ medusaIntegrationTestRunner({
           winnerId: buyer.id,
           status: "won",
         })
-        // A fresh win inside the window still carries pay_by, and unpaid stays
-        // null.
         const fresh = await soldLot({
           sellerId: farm.seller.id,
           winnerId: buyer.id,
@@ -238,7 +223,6 @@ medusaIntegrationTestRunner({
           (afterById.get(fresh.id) as { unpaid: unknown }).unpaid
         ).toBeNull()
 
-        // Rows still carry no PII and no money beyond the lot's own price.
         const body = JSON.stringify(after.data)
         for (const secret of [buyer.id, buyer.email, WINNER_PHONE]) {
           expect(body).not.toContain(secret)
@@ -248,9 +232,6 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // US-058 T-058.3 (AC1, D-002, D-026, D-037, D-042, D-045): the admin's
-    // report queue. Names only; `pay_by` = the lot's closed_at + 24 h; oldest
-    // first; `winner_id` reads one winner across all time.
     describe("admin reads the unpaid reports", () => {
       let admin: Record<string, string>
 
@@ -341,15 +322,12 @@ medusaIntegrationTestRunner({
           pay_by: new Date(
             firstLot.closed_at!.getTime() + PAY_WINDOW
           ).toISOString(),
-          // US-059 T-059.2: the winner's id for the strike calls (same id as
-          // its customer_id), still no PII.
           winner: { id: buyer.id, name: "Siti Rahmawati", customer_id: buyer.id },
           seller: { name: farm.seller.name },
           product: {
             title: "Kohaku admin",
             thumbnail: "http://localhost:9000/static/admin.jpg",
           },
-          // US-059 T-059.1a: derived, 0/false with no strike.
           active_strikes: 0,
           banned: false,
         })
@@ -367,7 +345,6 @@ medusaIntegrationTestRunner({
         ]) {
           expect(json).not.toContain(forbidden)
         }
-        // US-059 T-059.2: the id is nested in `winner`, never a top-level key.
         expect(res.data.reports[0]).not.toHaveProperty("winner_customer_id")
         expect(res.data.reports[0]).not.toHaveProperty("winner_id")
       })
@@ -442,7 +419,6 @@ medusaIntegrationTestRunner({
           winnerId: firstWinner.id,
           status: "won",
         })
-        // Later paid: the report record stays listed.
         const paidLot = await soldLot({
           sellerId: farm.seller.id,
           winnerId: firstWinner.id,

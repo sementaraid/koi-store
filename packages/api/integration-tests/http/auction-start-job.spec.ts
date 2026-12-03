@@ -7,8 +7,6 @@ import type { AuctionStatus } from "../../src/modules/auction/models/auction"
 
 jest.setTimeout(120 * 1000)
 
-// US-033 T-033.1 (AC2): the start-auctions job moves due `scheduled` auctions
-// to `live`, leaves everything else and is safe to run twice.
 
 const HOUR = 60 * 60 * 1000
 
@@ -18,7 +16,6 @@ medusaIntegrationTestRunner({
   testSuite: ({ getContainer }) => {
     const auctions = () => getContainer().resolve<AuctionModuleService>(AUCTION_MODULE)
 
-    // Seeded directly (soft refs, D-031 statuses): one auction with one lot.
     const seed = async (status: AuctionStatus, startOffsetMs: number) => {
       const start = Date.now() + startOffsetMs
       const [auction] = await auctions().createAuctions([
@@ -91,8 +88,6 @@ medusaIntegrationTestRunner({
       expect(second.status).toBe("live")
       expect(new Date(second.updated_at).getTime()).toBe(new Date(first.updated_at).getTime())
 
-      // The workflow's own guard skips an auction that is no longer scheduled
-      // (a tick that read the id before another tick started it).
       const { result } = await startAuctionWorkflow(getContainer()).run({
         input: { auction_id: auctionId },
       })

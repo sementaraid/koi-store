@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@sementaraid/vue/button'
 
-// Draft submit (D-020, D-031, D-032): the balance is checked at submit and the
-// fee is charged at approval. A short balance keeps the draft and offers a
-// top-up; the farmer retries the same draft afterwards.
 const props = defineProps<{
   lotCount: number
   listingFee: number

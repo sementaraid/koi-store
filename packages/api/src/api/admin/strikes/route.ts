@@ -13,11 +13,6 @@ import {
 } from "./rows"
 import type { AdminGiveStrikeType, AdminGetStrikesParamsType } from "./validators"
 
-// US-059 T-059.1a (AC1, AC2, AC4, D-002, D-041, D-055, D-058): the admin gives
-// one strike with a written reason. Medusa's /admin auth refuses any non-admin
-// actor before this runs. The subject is resolved server-side (customer, the
-// farm's member account, or the lot's winner); the ban is derived from the
-// active count. No money moves and no ledger row is written.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminGiveStrikeType>,
   res: MedusaResponse<AdminStrikeResult>
@@ -33,8 +28,6 @@ export const POST = async (
     },
   })
 
-  // Re-read through query.graph so the response uses the stored values and the
-  // same serializer as GET, not the step's Date objects.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [strike],
@@ -59,9 +52,6 @@ export type AdminStrikesResponse = {
   offset: number
 }
 
-// US-059 T-059.1a (AC2, AC3): one customer's strike history. Every row is
-// `customer_id`, `seller_id`, `lot_id`, `reason_type`, `reason`, `created_at`,
-// `removed_*` — never a phone, NIK or bank field.
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, AdminGetStrikesParamsType>,
   res: MedusaResponse<AdminStrikesResponse>
@@ -76,7 +66,6 @@ export const GET = async (
     pagination: { skip: offset, take: limit, order: { created_at: "DESC" } },
   })
 
-  // The ban is computed over the whole history, not the page.
   const counts = await readActiveStrikeCounts(query, [customer_id])
   const ban = counts.get(customer_id) ?? { active_count: 0, banned: false }
 

@@ -4,12 +4,8 @@ import type {
 } from "@medusajs/framework/http"
 import { removeDraftLotWorkflow } from "../../../../../../workflows/draft-auction-lots"
 import { getVendorAuctionDetail, type VendorAuctionDetailResponse } from "../../route"
-// Brings the `seller_context` request augmentation into this module's program.
-// The Koi apps type-check these routes through `.mercur/routes.d.ts`, whose
-// import graph would otherwise never reach `src/types/`.
 import "../../../../../../types/seller-context"
 
-// D-032: remove one lot from a draft. The last lot can't be removed (400).
 export const DELETE = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<VendorAuctionDetailResponse>

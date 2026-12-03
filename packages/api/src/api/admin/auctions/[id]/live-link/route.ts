@@ -6,9 +6,6 @@ import { setAuctionLiveLinkWorkflow } from "../../../../../workflows/set-auction
 import { getAdminAuction, type AdminAuction } from "../../route"
 import type { SetAuctionLiveLinkType } from "../../../../vendor/auctions/validators"
 
-// US-046 T-046.1 (D-061): the admin sets or clears an auction's live link.
-// Medusa's /admin auth is the guard (D-002); no seller check, so a suspended
-// farm's link can still be fixed. Same 404/409/400 rules as the farmer route.
 export const POST = async (
   req: AuthenticatedMedusaRequest<SetAuctionLiveLinkType>,
   res: MedusaResponse<{ auction: AdminAuction }>

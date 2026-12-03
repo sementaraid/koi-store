@@ -29,13 +29,11 @@ const ACCOUNT = "1234567890"
 const SELLER_PHONE = "+6281111222333"
 const APPLICANT_PHONE = "+6281234567890"
 
-// 1x1 PNG for the KTP photo upload.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
 )
 
-// US-092 T-092.2 (masking) and T-092.5 (logged reveal), on the farm queue.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -43,7 +41,6 @@ medusaIntegrationTestRunner({
     let admin: Record<string, string>
     let adminId: string
 
-    // migrationOnly mode skips the Custom Fields loader (see admin-farms.spec.ts).
     beforeAll(async () => {
       const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`
@@ -105,7 +102,6 @@ medusaIntegrationTestRunner({
         },
       })
 
-      // CreateSellerDTO has no phone; the registration route copies it (D-016).
       await container
         .resolve(ContainerRegistrationKeys.PG_CONNECTION)
         .raw(`UPDATE seller SET phone = ? WHERE id = ?`, [SELLER_PHONE, seller.id])
@@ -125,8 +121,6 @@ medusaIntegrationTestRunner({
         .resolve<PiiAuditModuleService>(PII_AUDIT_MODULE)
         .listPiiRevealAudits({ record_id: recordId })
 
-    // US-092 T-092.5a: a real private file, so the KTP route reaches the
-    // provider. Replaces the placeholder key registration wrote.
     const attachKtpPhoto = async (sellerId: string) => {
       const { result } = await uploadFarmFileWorkflow(getContainer()).run({
         input: {
@@ -199,7 +193,6 @@ medusaIntegrationTestRunner({
       }
       expect(await auditRows(seller.id)).toHaveLength(5)
 
-      // The audit is append-only (D-042).
       const service = getContainer().resolve<PiiAuditModuleService>(PII_AUDIT_MODULE)
       const [row] = await auditRows(seller.id)
       expect(() => service.deletePiiRevealAudits([row.id])).toThrow("append-only")
@@ -242,14 +235,12 @@ medusaIntegrationTestRunner({
       })
       expect(rows[0].field).not.toContain(key)
 
-      // Append-only: one row per view.
       await getKtp(admin, seller.id)
       expect(await auditRows(seller.id)).toHaveLength(2)
     })
 
     it("writes no audit row when the farm has no KTP photo or the file is gone (T-092.5a)", async () => {
       const { seller } = await registerFarm()
-      // Registration stores a placeholder key; the provider has no such file.
       expect(await statusOf(getKtp(admin, seller.id))).toEqual(404)
       expect(await auditRows(seller.id)).toHaveLength(0)
 
@@ -273,8 +264,6 @@ medusaIntegrationTestRunner({
     it("compares the full holder name with the applicant on the server (US-021 AC1)", async () => {
       const match = await registerFarm({ holder_name: "  budi   SANTOSO " })
       const mismatch = await registerFarm({ holder_name: "Andi Wijaya" })
-      // Registration requires a holder name; blank it directly to cover a row
-      // that has none.
       const noHolder = await registerFarm()
       await getContainer()
         .resolve(ContainerRegistrationKeys.PG_CONNECTION)

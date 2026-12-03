@@ -11,21 +11,10 @@ export type StoreWalletTransaction = {
   type: string
   amount: number
   reference: string | null
-  // Human-readable subject for the history's "Keterangan" column. `reference`
-  // is already text for manual_topup (bank reference) and adjustment (reason);
-  // for the auction-referencing types it is an internal auction id, so this is
-  // the auction's first lot title instead. null when none can be resolved —
-  // never an internal id.
   description: string | null
   created_at: string
 }
 
-// plan.md "Transaction types": these three store an auction OR lot id in
-// `reference`. Before US-111 a join fee is charged once per auction (reference
-// = auction id) and no lot is recorded, so the first lot (created_at, then id —
-// the US-096 AC1 order) stands in for the auction name. From US-111 a join fee
-// and a single-lot refund reference the lot directly (D-070, D-076). Both are
-// resolved here; a lot id never collides with an auction id.
 const AUCTION_REFERENCE_TYPES = new Set(["join_fee", "listing_fee", "refund"])
 
 type AuctionRow = {
@@ -42,7 +31,6 @@ type LotTitleRow = {
   product?: { title?: string | null } | null
 }
 
-// One batched read per page, never per row.
 const referenceDescriptions = async (
   scope: MedusaContainer,
   ids: string[]
@@ -87,9 +75,6 @@ export type StoreWalletResponse = {
   offset: number
 }
 
-// Balance is always the sum of the ledger, never a stored number.
-// ponytail: sums every row of one wallet in memory; move to SQL SUM if a
-// single wallet ever holds tens of thousands of transactions.
 export const walletBalance = async (scope: MedusaContainer, walletId: string) => {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data: all } = await query.graph({
@@ -100,9 +85,6 @@ export const walletBalance = async (scope: MedusaContainer, walletId: string) =>
   return all.reduce((sum, t) => sum + Number(t.amount), 0)
 }
 
-// One customer's wallet page, newest first. Shared by GET /store/wallet and
-// GET /admin/customers/:id/wallet (US-013). null = no such customer; a
-// customer without a wallet gets the empty response (nothing is created).
 export const getCustomerWallet = async (
   scope: MedusaContainer,
   customerId: string,
@@ -163,9 +145,6 @@ export const getCustomerWallet = async (
   }
 }
 
-// Read-only by design: the wallet is created by the wallet workflow, never by
-// this route. No wallet → empty response. Reads go through Query only
-// (best-practices/module-links: "Cross-module reads go through query.graph").
 export const GET = async (
   req: AuthenticatedMedusaRequest<StoreGetWalletParamsType>,
   res: MedusaResponse<StoreWalletResponse>

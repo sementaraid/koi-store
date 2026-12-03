@@ -11,8 +11,6 @@ const sellerHeaders = (sellerId: Ref<string | null>) => {
   }
 }
 
-// One filtered call per lot group (BE-2). Its `count` is the exact number for
-// the matching tab, not just the current page.
 export const useSoldLots = (
   sellerId: Ref<string | null>,
   statuses: readonly string[],

@@ -16,9 +16,6 @@ import type AuctionModuleService from "../../src/modules/auction/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-046 T-046.1 (AC2, D-061): the farmer's and admin's live-link write, the
-// URL allow-list, the editable window and the field on the vendor and public
-// reads.
 
 const DAY = 24 * 60 * 60 * 1000
 type HttpResponse = { status: number; data: { message?: string; code?: string } }
@@ -85,7 +82,6 @@ medusaIntegrationTestRunner({
         authorization: `Bearer ${signIn.data.token}`,
         "x-seller-id": seller.id,
       }
-      // The same identity's customer token, for the /admin refusal.
       const customerSignIn = await api.post("/auth/customer/emailpass", { email, password })
       return { seller, customer, vendor, customerToken: customerSignIn.data.token as string }
     }
@@ -117,7 +113,6 @@ medusaIntegrationTestRunner({
           photos: ["http://localhost:9000/static/koi.jpg"],
           ob: 1_000_000,
           kb: 100_000,
-          // US-105 (D-081): required on every new lot.
           variety: "Kohaku",
           size_cm: 55,
         },
@@ -238,7 +233,6 @@ medusaIntegrationTestRunner({
           )
         )
         expect(refused.status).toEqual(400)
-        // Medusa prefixes a Zod refusal; the Indonesian sentence survives.
         expect(refused.data.message).toContain(
           "Tautan siaran harus dari YouTube atau Instagram (https)."
         )
@@ -355,14 +349,12 @@ medusaIntegrationTestRunner({
       expect(feed.status).toEqual(200)
       const feedLot = feed.data.lots.find((l: { id: string }) => l.id === lotId)
       expect(feedLot.auction.live_stream_url).toEqual(YOUTUBE)
-      // Feed rows carry no bids.
       expect(feedLot).not.toHaveProperty("bids")
 
       const detail = await api.get(`/store/lots/${lotId}`, { headers: storeHeaders })
       expect(detail.status).toEqual(200)
       expect(detail.data.lot.auction.live_stream_url).toEqual(YOUTUBE)
 
-      // A draft auction's lot with a link is still 404.
       const draft = await createAuction(vendor, "j")
       await api.post(
         `/vendor/auctions/${draft.id}/live-link`,
@@ -409,7 +401,6 @@ medusaIntegrationTestRunner({
       expect(cleared.status).toEqual(200)
       expect(await storedLink(auction.id)).toBeNull()
 
-      // A bad host is 400.
       expect(
         (
           await failure(
@@ -422,7 +413,6 @@ medusaIntegrationTestRunner({
         ).status
       ).toEqual(400)
 
-      // Closed is 409.
       await auctions().updateAuctions([{ id: auction.id, status: "closed" }])
       expect(
         (
@@ -436,7 +426,6 @@ medusaIntegrationTestRunner({
         ).status
       ).toEqual(409)
 
-      // Not an admin (customer or member token) is refused.
       for (const headers of [
         { authorization: `Bearer ${customerToken}` },
         { authorization: vendor.authorization },
@@ -457,7 +446,6 @@ medusaIntegrationTestRunner({
         { live_stream_url: YOUTUBE },
         { headers: admin }
       )
-      // The queue reads pending_approval; move it there after the write.
       await auctions().updateAuctions([{ id: auction.id, status: "pending_approval" }])
 
       const queue = await api.get("/admin/auctions?limit=100", { headers: admin })

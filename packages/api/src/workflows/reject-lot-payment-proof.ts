@@ -11,14 +11,9 @@ import {
 
 export type RejectLotPaymentProofInput = {
   lot_id: string
-  // The admin's written reason, already trimmed and non-blank (validator).
   reason: string
 }
 
-// US-109 T-109.1 (AC2, AC3, D-077). The admin rejects the winner's proof with a
-// written reason. The file key stays so the admin can still view it and the
-// winner sees `has_image`; the reason is what the winner reads before uploading
-// again. No strike is written here: only the 1×24 h deadline rule gives one.
 export const rejectLotPaymentProofWorkflow = createWorkflow(
   "reject-lot-payment-proof",
   function (input: RejectLotPaymentProofInput) {

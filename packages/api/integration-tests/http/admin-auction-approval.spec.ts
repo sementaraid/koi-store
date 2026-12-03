@@ -18,8 +18,6 @@ import type WalletModuleService from "../../src/modules/wallet/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-032 T-032.1/T-032.4 + US-031 T-031.4: the admin queue, approve (with the
-// listing-fee charge) and reject.
 
 const DAY = 24 * 60 * 60 * 1000
 type HttpResponse = { status: number; data: { message?: string; code?: string } }
@@ -57,8 +55,6 @@ medusaIntegrationTestRunner({
     const wallets = () => getContainer().resolve<WalletModuleService>(WALLET_MODULE)
     const auctions = () => getContainer().resolve<AuctionModuleService>(AUCTION_MODULE)
 
-    // An approved farm (US-020/US-021) whose customer wallet holds `balance`,
-    // with a submitted auction of `lots` lots at Rp50.000 per lot.
     const pendingAuction = async (balance: number, lots = 2) => {
       const container = getContainer()
       const email = `approve-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -109,12 +105,10 @@ medusaIntegrationTestRunner({
           end_at: new Date(Date.now() + 3 * DAY).toISOString(),
           delivery_method: "courier",
           lots: Array.from({ length: lots }, (_, i) => ({
-            // Product handles are unique, so titles are too.
             title: `Kohaku ${i} ${email}`,
             photos: ["http://localhost:9000/static/koi.jpg"],
             ob: 1_000_000,
             kb: 100_000,
-            // US-105 (D-081): required on every new lot.
             variety: "Kohaku",
             size_cm: 55,
           })),
@@ -133,7 +127,6 @@ medusaIntegrationTestRunner({
 
     it("lists only pending_approval auctions with category, lots with photos and fees; drafts never show (US-032 AC1)", async () => {
       const { auctionId, category, seller } = await pendingAuction(1_000_000)
-      // A draft from another farm.
       const draft = await pendingAuction(1_000_000)
       await auctions().updateAuctions([{ id: draft.auctionId, status: "draft" }])
 
@@ -157,7 +150,6 @@ medusaIntegrationTestRunner({
         photos: ["http://localhost:9000/static/koi.jpg"],
       })
 
-      // Admin only (D-002).
       expect((await failure(api.get("/admin/auctions"))).status).toEqual(401)
       expect((await failure(api.get("/admin/auctions", { headers: draft.vendor }))).status).toEqual(401)
     })
@@ -179,7 +171,6 @@ medusaIntegrationTestRunner({
       expect(fees.map((t) => Number(t.amount))).toEqual([-100_000])
       expect(await balanceOf(walletId)).toEqual(200_000)
 
-      // A second approval is refused (409) and charges nothing more.
       expect(
         (await failure(api.post(`/admin/auctions/${auctionId}/approve`, {}, { headers: admin }))).status
       ).toEqual(409)
@@ -188,7 +179,6 @@ medusaIntegrationTestRunner({
 
     it("fails approval when the balance dropped below the fee, saving nothing (US-031 AC6)", async () => {
       const { auctionId, walletId } = await pendingAuction(100_000)
-      // Spent after submit: balance now Rp99.999 against Rp100.000.
       await wallets().createWalletTransactions([
         { wallet_id: walletId, type: "adjustment", amount: -1, reference: "spent" },
       ])
@@ -208,7 +198,6 @@ medusaIntegrationTestRunner({
 
     it("refuses approval with 400 start_passed once start_at has passed, charging nothing (US-032 T-032.6, mvp-Q31)", async () => {
       const { auctionId, walletId } = await pendingAuction(300_000)
-      // Time moved on while it waited in the queue (end_at stays after start_at).
       await auctions().updateAuctions([{ id: auctionId, start_at: new Date(Date.now() - 60_000) }])
 
       const refused = await failure(api.post(`/admin/auctions/${auctionId}/approve`, {}, { headers: admin }))
@@ -220,7 +209,6 @@ medusaIntegrationTestRunner({
       expect((await ledger(walletId)).filter((t) => t.type === "listing_fee")).toHaveLength(0)
       expect(await balanceOf(walletId)).toEqual(300_000)
 
-      // Reject still works, so the farmer can resubmit with new dates.
       const rejected = await api.post(
         `/admin/auctions/${auctionId}/reject`,
         { reason: "Waktu mulai sudah lewat." },
@@ -239,20 +227,16 @@ medusaIntegrationTestRunner({
       spy.mockRestore()
       expect(failed.status).toEqual(500)
 
-      // Compensation put it back: still pending, no override, no charge.
       const stored = await auctions().retrieveAuction(auctionId)
       expect(stored.status).toEqual("pending_approval")
       expect((await ledger(walletId)).filter((t) => t.type === "listing_fee")).toHaveLength(0)
 
-      // A retry charges exactly once.
       const retried = await api.post(`/admin/auctions/${auctionId}/approve`, {}, { headers: admin })
       expect(retried.data.auction.status).toEqual("scheduled")
       expect((await ledger(walletId)).filter((t) => t.type === "listing_fee")).toHaveLength(1)
     })
 
     it("override needs a reason, is saved, and the charge uses it (US-032 AC3, US-031 AC5)", async () => {
-      // Submitted with Rp100.000, then down to Rp60.000: covers the Rp50.000
-      // override but not the Rp100.000 fee.
       const { auctionId, walletId } = await pendingAuction(100_000)
       await wallets().createWalletTransactions([
         { wallet_id: walletId, type: "adjustment", amount: -40_000, reference: "spent" },
@@ -287,7 +271,6 @@ medusaIntegrationTestRunner({
 
     it("reject needs a reason, returns draft, clears the override, writes no refund, and the farmer reads it (US-032 AC4, AC5, US-031 AC8)", async () => {
       const { auctionId, walletId, vendor } = await pendingAuction(300_000)
-      // An override left from an earlier approval attempt (D-032).
       await auctions().updateAuctions([
         { id: auctionId, fee_override_listing_fee: 10_000, fee_override_reason: "Promo" },
       ])
@@ -312,13 +295,11 @@ medusaIntegrationTestRunner({
       })
       expect((await ledger(walletId)).length).toEqual(before)
 
-      // The farmer sees the reason through /vendor (T-032.5).
       const mine = await api.get(`/vendor/auctions/${auctionId}`, { headers: vendor })
       expect(mine.data.auction).toMatchObject({ status: "draft", rejection_reason: reason })
       const list = await api.get("/vendor/auctions?status=draft", { headers: vendor })
       expect(list.data.auctions.find((a: { id: string }) => a.id === auctionId).rejection_reason).toEqual(reason)
 
-      // Gone from the queue, and a draft can't be decided again.
       const queue = await api.get("/admin/auctions?limit=100", { headers: admin })
       expect(queue.data.auctions.map((a: { id: string }) => a.id)).not.toContain(auctionId)
       expect(
@@ -328,7 +309,6 @@ medusaIntegrationTestRunner({
         (await failure(api.post(`/admin/auctions/${auctionId}/approve`, {}, { headers: admin }))).status
       ).toEqual(409)
 
-      // Resubmit clears the reason and goes back to the queue.
       const resubmitted = await api.post(`/vendor/auctions/${auctionId}/submit`, {}, { headers: vendor })
       expect(resubmitted.data.auction).toMatchObject({ status: "pending_approval", rejection_reason: null })
     })

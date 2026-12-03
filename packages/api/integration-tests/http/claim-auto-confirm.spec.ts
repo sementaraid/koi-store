@@ -14,11 +14,6 @@ import { CLAIM_CONFIRM_WINDOW_MS } from "../../src/workflows/steps/claim"
 
 jest.setTimeout(120 * 1000)
 
-// US-056 T-056.1b (AC4, D-027, D-058): the hourly confirm-claims job moves a
-// `resolved` claim older than the 3-day window to `confirmed`, leaves one
-// inside the window and every other status alone, is idempotent, keeps going
-// when one row fails, writes no ledger row, and confirms even a terminated
-// farm's claim (the job is not a farmer action).
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -32,9 +27,6 @@ medusaIntegrationTestRunner({
     const wallets = () =>
       getContainer().resolve<WalletModuleService>(WALLET_MODULE)
 
-    // Seeded directly: lot/customer/seller are soft references (CLAUDE.md §9),
-    // so a claim needs no auction and no lot row. `resolvedAgoMs` sets the
-    // deadline clock; negative means still in the future.
     const seedClaim = async (options: {
       status?: string
       resolvedAgoMs?: number
@@ -90,7 +82,6 @@ medusaIntegrationTestRunner({
       expect(untouched.status).toBe("resolved")
       expect(untouched.confirmed_at).toBeNull()
 
-      // Second run finds nothing and leaves the same confirmed_at.
       const firstConfirmedAt = confirmed.confirmed_at
       await confirmClaims(getContainer())
       const second = await claimById(old.id)
@@ -135,9 +126,6 @@ medusaIntegrationTestRunner({
       const first = await seedClaim({ resolvedAgoMs: CLAIM_CONFIRM_WINDOW_MS + HOUR })
       const second = await seedClaim({ resolvedAgoMs: CLAIM_CONFIRM_WINDOW_MS + HOUR })
 
-      // One failure inside the workflow (the update step), as
-      // farmer-auctions.spec.ts forces one. Which of the two ids is processed
-      // first is the job's ASC order, so assert by outcome count.
       const spy = jest
         .spyOn(moderation(), "updateClaims")
         .mockRejectedValueOnce(new Error("qa: simulated update failure"))
@@ -150,7 +138,6 @@ medusaIntegrationTestRunner({
       expect(after.filter((c) => c.status === "confirmed")).toHaveLength(1)
       expect(after.filter((c) => c.status === "resolved")).toHaveLength(1)
 
-      // A later run confirms the row the failure left behind.
       await confirmClaims(getContainer())
       const settled = await Promise.all([claimById(first.id), claimById(second.id)])
       expect(settled.every((c) => c.status === "confirmed")).toBe(true)
@@ -191,7 +178,6 @@ medusaIntegrationTestRunner({
       const [seller] = await sellerModule.createSellers([
         { name: `Kebun ${email}`, email, currency_code: "idr" },
       ])
-      // Mercur refuses to terminate an open farm: suspend first.
       await suspendSellerWorkflow(getContainer()).run({
         input: { seller_id: seller.id, reason: "qa suspend" },
       })

@@ -4,17 +4,11 @@ import { startAuctionWorkflow } from "../workflows/start-auction"
 
 const PAGE = 50
 
-// US-033 T-033.1 (AC2): every minute, start each `scheduled` auction whose
-// start_at has passed. The workflow re-checks under the per-auction lock, so a
-// re-run or an overlapping tick changes nothing. One failure is logged and the
-// rest still run.
 export default async function startAuctions(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const now = new Date()
 
-  // Ids are read page by page first, then processed: starting an auction
-  // removes it from the filter, which would shift offset paging.
   const ids: string[] = []
   for (let skip = 0; ; skip += PAGE) {
     const { data } = await query.graph({

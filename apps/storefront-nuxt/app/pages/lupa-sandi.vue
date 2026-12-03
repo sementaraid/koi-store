@@ -31,8 +31,6 @@ const submit = async () => {
     } as never)
     sent.value = true
   } catch (e) {
-    // Only a network failure is shown; any server answer stays neutral so the
-    // page never reveals whether the email has an account.
     if (e instanceof TypeError) failure.value = authErrorMessage(e, '')
     else sent.value = true
   } finally {

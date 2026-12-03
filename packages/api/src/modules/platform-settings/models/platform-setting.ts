@@ -1,11 +1,8 @@
 import { model } from "@medusajs/framework/utils"
 import { PLATFORM_SETTING_DEFAULTS } from "../defaults"
 
-// D-010: platform settings live in the database, one row.
 export const PlatformSetting = model.define("platform_setting", {
   id: model.id({ prefix: "pset" }).primaryKey(),
-  // Always true; the unique index on it (src/migration-scripts) is what makes
-  // the table a singleton at the database level.
   singleton: model.boolean().default(true),
   extend_window_minutes: model
     .number()

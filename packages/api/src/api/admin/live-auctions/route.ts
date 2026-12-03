@@ -5,9 +5,6 @@ import type {
 } from "@medusajs/framework/http"
 import type { AdminGetLiveAuctionsParamsType } from "./validators"
 
-// US-072 T-072.1b (D-002, D-042, D-052). The admin-koi live monitoring list:
-// only `live` auctions, newest start first, each with its lots. Names and ids
-// only — a seller's phone or email is never selected.
 
 export type AdminLiveLot = {
   id: string
@@ -18,7 +15,6 @@ export type AdminLiveLot = {
   current_price: number
   end_time: string
   status: string
-  // Non-removed rows only (US-072 AC2).
   bid_count: number
   cancel_reason: string | null
 }
@@ -73,7 +69,6 @@ const toLiveLot = (row: LotRow): AdminLiveLot => ({
   cancel_reason: row.cancel_reason,
 })
 
-// Medusa's /admin auth rejects any non-admin actor before this runs (D-002).
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, AdminGetLiveAuctionsParamsType>,
   res: MedusaResponse<AdminLiveAuctionsResponse>
@@ -89,7 +84,6 @@ export const GET = async (
   })
   const auctions = data as AuctionRow[]
 
-  // One batched read for the page's lots; no per-auction query.
   const { data: lots } = auctions.length
     ? await query.graph({
         entity: "lot",

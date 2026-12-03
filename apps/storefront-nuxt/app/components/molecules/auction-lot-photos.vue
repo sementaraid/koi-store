@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Photo grid for one lot. Each picked file is uploaded at once through `upload`;
-// the model holds the uploaded URLs. The first photo is the main one.
 const props = defineProps<{
   id: string
   upload: (file: File) => Promise<string>

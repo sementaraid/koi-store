@@ -3,22 +3,15 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { MODERATION_MODULE } from "../../modules/moderation"
 import type ModerationModuleService from "../../modules/moderation/service"
 
-// mvp-Q48: "once shipped or later". `open`/`unsold`/`won`/`paid`/`cancelled`
-// are refused with `lot_not_shipped`.
 export const RATEABLE_LOT_STATUSES = ["shipped", "delivered", "claimed"] as const
 
 export type RateableLot = { seller_id: string }
 
 export type GetRateableLotInput = {
-  // From req.auth_context.actor_id, never the body.
   customer_id: string
   lot_id: string
 }
 
-// US-057 T-057.1 AC1 (read only), run under the `lot:<id>` lock: the caller is
-// the lot's winner (anyone else gets 404, no existence leak) and the lot is
-// `shipped`, `delivered` or `claimed` (409 otherwise). Returns the farmer the
-// winner rates, saved on the row at write time.
 export const getRateableLotStep = createStep(
   "get-rateable-lot",
   async (input: GetRateableLotInput, { container }) => {
@@ -56,11 +49,6 @@ export type CreateFarmerRatingInput = {
   comment: string | null
 }
 
-// US-057 T-057.1 AC1: one insert, one per lot (the unique index is the guard;
-// a lost race is still the friendly 409). Compensation deletes the row, so a
-// later failure leaves no rating behind. Medusa's db error mapper turns a
-// 23505 into an INVALID_DATA "… already exists." before it reaches here, so
-// both shapes count.
 export const createFarmerRatingStep = createStep(
   "create-farmer-rating",
   async (input: CreateFarmerRatingInput, { container }) => {

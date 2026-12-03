@@ -15,14 +15,8 @@ import deleteOrphanKtp from "../../src/jobs/delete-orphan-ktp"
 
 jest.setTimeout(120 * 1000)
 
-// US-093 T-093.1 (AC1–AC3, D-017): the daily job deletes private `ktp` uploads
-// that no seller references and that are older than the retention window. A
-// referenced KTP, a public farm photo, another private upload and a fresh KTP
-// are never touched; a second run deletes nothing; a large backlog is worked
-// off in batches of 100.
 
 const DAY = 24 * 60 * 60 * 1000
-// real private files live next to the app, as medusa-config.ts sets them.
 const PRIVATE_DIR = path.join(process.cwd(), "private-uploads")
 const PUBLIC_DIR = path.join(process.cwd(), "static")
 
@@ -35,7 +29,6 @@ medusaIntegrationTestRunner({
   testSuite: ({ getContainer }) => {
     const fileModule = () => getContainer().resolve(Modules.FILE)
 
-    // Files this spec writes into the app's real private dir; removed after.
     const written = new Set<string>()
 
     const exists = async (key: string) => {
@@ -65,8 +58,6 @@ medusaIntegrationTestRunner({
       }
     })
 
-    // The local provider writes private files here and public ones under
-    // static/; backdate one so the age check sees it as old.
     const backdate = async (key: string, ageMs: number) => {
       const dir = key.startsWith("private-") ? PRIVATE_DIR : PUBLIC_DIR
       const file = path.join(dir, key)
@@ -74,8 +65,6 @@ medusaIntegrationTestRunner({
       await fs.utimes(file, when, when)
     }
 
-    // Same side table as admin-farms.spec.ts: migrationOnly mode skips the
-    // Custom Fields loader that creates it on `medusa db:migrate`.
     beforeAll(async () => {
       const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`
@@ -93,7 +82,6 @@ medusaIntegrationTestRunner({
       `)
     })
 
-    // A farm whose KTP photo is a real private upload, as US-020 leaves one.
     const registerFarm = async (ktpKey: string) => {
       const container = getContainer()
       const email = `orphan-ktp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -198,8 +186,6 @@ medusaIntegrationTestRunner({
     })
 
     it(`works a backlog off in batches of ${ORPHAN_KTP_BATCH_SIZE} (AC2)`, async () => {
-      // Written straight into the private dir: the File Module has no list
-      // by prefix, so the job enumerates the directory the provider owns.
       const names = Array.from(
         { length: ORPHAN_KTP_BATCH_SIZE + 1 },
         (_, i) => `private-${Date.now()}${i}-ktp.png`

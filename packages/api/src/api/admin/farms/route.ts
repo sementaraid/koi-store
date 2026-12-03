@@ -9,16 +9,7 @@ import type { AdminGetFarmsParamsType } from "./validators"
 import { maskAccountNumber, maskName, maskNik, maskPhone } from "../../../utils/mask"
 import { decryptPii } from "../../../utils/pii-crypto"
 
-// US-021 T-021.1 (AC1). Admin only (D-002): Medusa's /admin auth refuses any
-// other actor before this runs. The private registration data (D-017) is read
-// here and nowhere public; the KTP photo is never a URL, only `has_ktp_photo`
-// plus GET /admin/farms/:id/ktp.
-// US-092 T-092.2 (D-042): NIK, account number, holder name and both phones are
-// masked here; the full value only comes from POST /admin/farms/:id/reveal.
 
-// The Koi account behind the farm (D-003: one auth identity holds the member
-// and the customer). Its name is what the admin compares with the bank
-// account's holder_name.
 export type AdminFarmApplicant = {
   customer_id: string
   email: string | null
@@ -52,8 +43,6 @@ export type AdminFarm = {
   has_ktp_photo: boolean
   farm_photo_urls: string[]
   applicant: AdminFarmApplicant | null
-  // AC1's holder-vs-applicant check, done on the full values server-side
-  // because both are masked. null: holder name or applicant name missing.
   holder_matches_applicant: boolean | null
 }
 
@@ -111,13 +100,10 @@ export type AdminFarmRow = {
 const iso = (d: Date | string | null | undefined) =>
   d ? new Date(d).toISOString() : null
 
-// A registration has one member, the owner who signed up (createSellerAccountWorkflow).
 export const memberEmailOf = (row: AdminFarmRow) => row.members?.[0]?.email?.toLowerCase()
 
 const normalizeName = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase()
 
-// Same rule admin-koi's holderMatchesApplicant used: full name, case- and
-// space-insensitive.
 export const holderMatchesApplicant = (
   holderName: string | null | undefined,
   applicant: Pick<AdminFarmApplicant, "first_name" | "last_name"> | null | undefined
@@ -128,8 +114,6 @@ export const holderMatchesApplicant = (
   return normalizeName(holderName) === normalizeName(name)
 }
 
-// Member email → the customer on the same auth identity (D-003). Two batched
-// reads for the whole page.
 export const applicantsByEmail = async (
   container: MedusaContainer,
   emails: string[]
@@ -192,7 +176,6 @@ export const toAdminFarms = async (
       id: r.id,
       name: r.name,
       email: r.email,
-      // D-043: the columns are ciphertext; mask the plaintext.
       phone: maskPhone(decryptPii(r.phone)),
       description: r.description ?? null,
       status: r.status,
@@ -223,7 +206,6 @@ export const toAdminFarms = async (
         ...applicant,
         phone: maskPhone(applicant.phone),
       },
-      // The holder-vs-applicant check is on full values, so decrypt the holder.
       holder_matches_applicant: holderMatchesApplicant(
         decryptPii(r.payment_details?.holder_name),
         applicant
@@ -232,7 +214,6 @@ export const toAdminFarms = async (
   })
 }
 
-// The queue: oldest registration first, so the admin works in arrival order.
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, AdminGetFarmsParamsType>,
   res: MedusaResponse<AdminFarmsResponse>

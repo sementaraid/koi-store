@@ -12,7 +12,6 @@ export const TAB_NAV: { label: string; to: string; icon: TabIcon }[] = [
   { label: 'Akun', to: ROUTES.account, icon: 'user' },
 ]
 
-// No footer routes exist yet; add entries only for routes under app/pages.
 export const FOOTER_NAV: { label: string; to: string }[] = []
 
 export const UPCOMING_HREF = auctionsTabHref('upcoming')

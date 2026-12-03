@@ -15,9 +15,6 @@ import { setLotFieldsStep } from "../../src/workflows/steps/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-108 T-108.1 (AC3, D-068, D-072): an admin confirms the winner's transfer;
-// `won → paid` with `paid_at` (server time) and the admin's id. Any other
-// status, a second confirm included, is a 409. Admin token only.
 
 const DAY = 24 * 60 * 60 * 1000
 const OB = 100_000
@@ -55,7 +52,6 @@ const jwt = (
   )
 }
 
-// The real lot write, then a failure, so its compensation runs.
 const failAfterPaidStep = createStep("qa-fail-after-paid", async () => {
   throw new Error("qa: simulated failure after the lot write")
 })

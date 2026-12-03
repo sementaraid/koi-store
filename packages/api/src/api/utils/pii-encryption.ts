@@ -9,18 +9,6 @@ import {
   PII_FIELDS,
 } from "../../utils/pii-crypto"
 
-// US-092 T-092.1 (D-043): the two halves of column-level encryption. Every PII
-// column is written by Medusa's or Mercur's own route, so the write point is a
-// middleware on the validated body: the route then stores ciphertext without
-// knowing it. The read point is `res.json`, and it is registered *after*
-// `mask-response`, so it runs first (wrapper order is inner-to-outer) — the
-// masks are still computed from the full value, as before.
-//
-// A full value leaves the server only through the existing reveal routes or the
-// owner's own record (D-045), unchanged.
-//
-// This is a storage transform, not the workflow's mutation: the route's own
-// workflow still performs the write, all-or-nothing.
 
 type PlainObject = Record<string, unknown>
 
@@ -33,7 +21,6 @@ const isPlainObject = (value: unknown): value is PlainObject => {
 const isPiiField = (field: string) =>
   (PII_FIELDS as readonly string[]).includes(field)
 
-// Recurses so `payment_details.account_number` is covered too.
 const encryptDeep = (node: unknown): void => {
   if (!isPlainObject(node)) return
   for (const [field, value] of Object.entries(node)) {
@@ -45,9 +32,6 @@ const encryptDeep = (node: unknown): void => {
   }
 }
 
-// `encryptPii` is idempotent, so an already-encrypted value (the customer's
-// phone copied onto a new seller, D-016) is left as it is. Null and blank stay
-// as they are: the field's own validator decides whether a blank is allowed.
 export const encryptPiiBody = (
   req: MedusaRequest,
   _res: MedusaResponse,
@@ -72,9 +56,6 @@ export const decryptPiiResponse = (
   next()
 }
 
-// The farm Custom Fields under `additional_data`, which Mercur's
-// `sellerAccountCreated` hook upserts separately from the seller row. The KTP
-// photo key is a private file key (D-040), not a value, and stays as it is.
 export const encryptFarmCustomFields = (
   req: MedusaRequest,
   _res: MedusaResponse,

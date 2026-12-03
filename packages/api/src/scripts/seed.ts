@@ -39,10 +39,6 @@ import {
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows";
 
-// Demo catalog with fictional brands and generic product names. Titles, brands,
-// and colorways are invented for a trademark-safe marketplace demo — they do not
-// reference any real brand or protected product design. Product images are generic
-// AI-generated renders hosted from /static via the jsDelivr GitHub CDN (main branch).
 type SeedCatalogItem = {
   title: string;
   brand: string;
@@ -395,7 +391,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
       },
     });
   } catch (error: unknown) {
-    // Ignore if link already exists
     if (!(error instanceof Error && error.message.includes("already"))) {
       throw error;
     }
@@ -406,7 +401,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
   logger.info("Seeding product categories...");
   const productModule = container.resolve(Modules.PRODUCT);
 
-  // Departments (roots) and their sub-categories; array order sets nav `rank`.
   const CATEGORY_TREE: Record<string, string[]> = {
     Sandals: ["Slides", "Flip Flops", "Clogs"],
     Sneakers: ["Low Top", "High Top", "Retro"],
@@ -462,10 +456,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
   }
   logger.info("Finished seeding product categories.");
 
-  // Global product attributes (Mercur product-attribute module). Each is a
-  // multi_select variant axis so it maps to a native Medusa product option and
-  // powers `/store/products` filtering via `variants.options`. Products restrict
-  // Color/Condition to a single value each, so variant count stays size-driven.
   logger.info("Seeding global product attributes...");
 
   const FOOTWEAR_SIZES = ["40", "41", "42", "43", "44", "45"];
@@ -602,8 +592,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
   ];
   const PRIMARY_SELLER_EMAIL = SELLER_CONFIGS[0].email;
 
-  // DiceBear renders a crisp initials avatar per seller name; Picsum returns a
-  // deterministic photo for the same seed, so re-seeding is stable.
   const sellerLogo = (name: string) =>
     `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
   const sellerBanner = (name: string) =>
@@ -625,10 +613,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
 
   const authModuleService = container.resolve(Modules.AUTH);
 
-  // One marketplace-wide shipping profile shared by every seller's shipping
-  // options and every offer. createOffersWorkflow links each offer's product to
-  // this profile, so the cart-refresh orphan-cleanup keeps per-seller shipping
-  // methods (it matches option profile against the product's profile).
   let sharedShippingProfileId: string;
   const { data: existingProfiles } = await query.graph({
     entity: "shipping_profile",
@@ -954,7 +938,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
 
   logger.info("Creating randomized offers across sellers...");
 
-  // Deterministic PRNG (mulberry32) so re-seeding produces the same spread.
   let rngState = 0x9e3779b9;
   const rand = () => {
     rngState = (rngState + 0x6d2b79f5) | 0;
@@ -984,7 +967,6 @@ export default async function seedDemoData({ container }: ExecArgs) {
   for (const product of seededProducts) {
     const basePrice = priceByHandle.get(product.handle) ?? 50;
 
-    // At least one seller always carries the product; the rest are random.
     const shuffledSellers = [...sellers].sort(() => rand() - 0.5);
     const participantCount = randInt(1, sellers.length);
     const participants = shuffledSellers.slice(0, participantCount);

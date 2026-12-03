@@ -10,24 +10,12 @@ import {
   SOLD_LOT_STATUSES,
   type VendorGetSoldLotsParamsType,
 } from "./validators"
-// Brings the `seller_context` request augmentation into this module's program.
-// The Koi apps type-check these routes through `.mercur/routes.d.ts`, whose
-// import graph would otherwise never reach `src/types/`.
 import "../../../types/seller-context"
 
-// D-056 mask: only `city` and `province` are sent. `address_1`, `address_2`
-// and `postal_code` are never selected, so they can't leak (mask.ts keeps
-// leading/trailing chars, which would leak a house number).
 export type SoldLotAddress = { city: string | null; province: string | null }
 
-// US-058 T-058.1: the farmer's own non-payment report on this lot, if any.
-// `reported_at` is the row's created_at; nothing else about it is exposed.
 export type SoldLotUnpaid = { reported_at: string }
 
-// US-110 (AC5, D-078): the farmer's own payout state for this lot. Gross, the
-// typed fee and the net are shown; the bank reference is the admin's record and
-// no winner/customer field is exposed. Null before the admin confirms the
-// winner's payment (`won`).
 export type SoldLotPayout = {
   status: "pending" | "due" | "paid" | "cancelled"
   gross_amount: number
@@ -44,23 +32,15 @@ export type SoldLot = {
   status: string
   final_price: number | null
   closed_at: string | null
-  // D-072: set when an admin confirms the winner's transfer; null before.
   paid_at: string | null
-  // D-058: closed_at + 24 h, ISO. null when the lot has no closed_at.
   pay_by: string | null
-  // US-058: null until the farmer reports the winner.
   unpaid: SoldLotUnpaid | null
-  // US-052 T-052.1: null for self-delivery, and until the lot is shipped.
   tracking_number: string | null
-  // D-072: saved when the farmer ships and when the winner marks it
-  // delivered; null until each step is reached.
   shipped_at: string | null
   delivered_at: string | null
   auction: { id: string; delivery_method: string }
   product: { title: string | null; thumbnail: string | null }
-  // D-052: name only. No phone, email or customer id, ever.
   winner: { name: string; address: SoldLotAddress | null }
-  // US-110 (AC5): null while the lot is `won` (the winner has not paid).
   payout: SoldLotPayout | null
 }
 
@@ -90,9 +70,6 @@ export const SOLD_LOT_FIELDS = [
 
 type WinnerInfo = { name: string; address: SoldLotAddress | null }
 
-// One query for the whole page, not one per row. The default shipping address
-// is picked in JS: `is_default_shipping = true` is unique per customer (D-056),
-// and filtering a nested relation in query.graph is not verified.
 const winnersById = async (
   scope: MedusaContainer,
   ids: string[]
@@ -137,7 +114,6 @@ const winnersById = async (
   return byId
 }
 
-// US-058 T-058.1: the page's reports in one query, keyed by lot id.
 const reportsByLot = async (
   scope: MedusaContainer,
   lotIds: string[]
@@ -157,7 +133,6 @@ const reportsByLot = async (
   )
 }
 
-// US-110 (AC5): the page's payouts in one query, keyed by lot id.
 const payoutsByLot = async (
   scope: MedusaContainer,
   lotIds: string[]
@@ -277,9 +252,6 @@ export const toSoldLots = async (
   })
 }
 
-// US-051 T-051.1b (AC2, D-056): the farmer's own sold lots (won onward),
-// scoped to `req.seller_context.seller_id` (D-003). Read only: no `open` gate
-// (T-021.5). A terminated farm gets 403 (D-054 reading).
 export const GET = async (
   req: AuthenticatedMedusaRequest<VendorGetSoldLotsParamsType>,
   res: MedusaResponse<VendorSoldLotsResponse>

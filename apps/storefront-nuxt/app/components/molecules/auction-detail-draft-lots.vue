@@ -10,20 +10,14 @@ import {
   validateLot,
 } from '~/utils/auction-form'
 
-// Draft lots: saved lots can only be removed and re-added (the backend has no
-// edit-lot route), and new lots go through the shared create-form editor.
 const props = defineProps<{
   auction: AuctionDetail
-  // All resolve with the refreshed detail (the lots routes return it).
   addLots: (lots: LotPayload[]) => Promise<AuctionDetail>
   removeLot: (lotId: string) => Promise<AuctionDetail>
   upload: (file: File) => Promise<string>
 }>()
 const emit = defineEmits<{ updated: [auction: AuctionDetail]; stale: [] }>()
 
-// A module counter numbers `emptyLot` keys, and it differs between the SSR and
-// client module instances. Pin the first key so hydration stays in step; the
-// reset after an add runs on the client only.
 const freshLot = () => {
   const lot = emptyLot()
   lot.key = 'draft-lot-new'

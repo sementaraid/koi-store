@@ -54,7 +54,6 @@ export const AUCTION_STATUS_LABELS: Record<string, string> = {
   cancelled: 'Dibatalkan',
 }
 
-// Mobile labels for the status pill and the filter tabs.
 export const AUCTION_STATUS_SHORT: Record<string, string> = {
   pending_approval: 'Menunggu',
 }
@@ -68,7 +67,6 @@ export const AUCTION_STATUS_TONES: Record<string, string> = {
   cancelled: 'bg-surface-soft text-muted-foreground',
 }
 
-// Order from the v5 mobile mockup (20). Dibatalkan stays reachable, as on desktop.
 export const FARM_FILTERS = [
   { id: '', label: 'Semua', short: 'Semua' },
   { id: 'draft', label: 'Draf', short: 'Draf' },
@@ -134,7 +132,6 @@ const FARM_EMPTY: Record<string, { title: string; body: string }> = {
 
 export const farmEmptyState = (id: string) => FARM_EMPTY[id] ?? FARM_EMPTY['']
 
-// Distinct varieties for the row subtitle, in lot order, capped at `limit`.
 export const farmAuctionVarieties = (auction: FarmAuction, limit = 3) => {
   const varieties: string[] = []
   for (const lot of auction.lot_previews) {
@@ -163,7 +160,6 @@ export type FarmSummary = {
   paidThisMonth: number
   paidLotsThisMonth: number
   asOf: number
-  // True when either source could not be loaded. The page shows "—" instead of a number.
   error: boolean
 }
 

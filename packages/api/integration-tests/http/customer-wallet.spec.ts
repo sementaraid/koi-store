@@ -17,7 +17,6 @@ const walletIdsOf = async (container: MedusaContainer, customerId: string) => {
   return data.map((row: { wallet_id: string }) => row.wallet_id)
 }
 
-// Runs the subscriber directly, the way the event bus would.
 const emit = (container: MedusaContainer, id: string) =>
   customerWalletHandler({
     event: { name: "customer.updated", data: { id } },
@@ -55,7 +54,6 @@ medusaIntegrationTestRunner({
         const [walletId] = await walletIdsOf(container, customer.id)
         expect(walletId).toBeDefined()
 
-        // Second event, and two concurrent runs: still the same single wallet.
         await emit(container, customer.id)
         await Promise.all([
           createCustomerWalletWorkflow(container).run({ input: { customer_id: customer.id } }),
@@ -79,8 +77,6 @@ medusaIntegrationTestRunner({
           },
         })
 
-        // No manual emit: the workflow's own customer.created must reach the
-        // subscriber. Polls because the local event bus dispatches async.
         for (let i = 0; i < 50 && !(await walletIdsOf(container, customer.id)).length; i++) {
           await new Promise((r) => setTimeout(r, 100))
         }
@@ -115,8 +111,6 @@ medusaIntegrationTestRunner({
 
       it("creates the wallet through the event bus (not by calling the handler directly)", async () => {
         const container = getContainer()
-        // Direct module create: no event, so the wallet must come from the
-        // event this test emits, not from setup.
         const [customer] = await container.resolve(Modules.CUSTOMER).createCustomers([
           {
             email: `cw-event-${Date.now()}@test.dev`,
@@ -128,7 +122,6 @@ medusaIntegrationTestRunner({
 
         const eventBus = container.resolve(Modules.EVENT_BUS)
 
-        // Polls: the local event bus dispatches subscribers asynchronously.
         const waitForWallet = async () => {
           for (let i = 0; i < 50; i++) {
             const ids = await walletIdsOf(container, customer.id)
@@ -144,7 +137,6 @@ medusaIntegrationTestRunner({
         await eventBus.emit({ name: "customer.updated", data: { id: customer.id } })
         expect(await waitForWallet()).toEqual([expect.any(String)])
 
-        // A redelivered event is idempotent.
         await eventBus.emit({ name: "customer.updated", data: { id: customer.id } })
         await new Promise((r) => setTimeout(r, 500))
         expect(await walletIdsOf(container, customer.id)).toHaveLength(1)
@@ -155,8 +147,6 @@ medusaIntegrationTestRunner({
         const { result: [customer] } = await createCustomersWorkflow(container).run({
           input: { customersData: [{ email: `cw2-${Date.now()}@test.dev` }] },
         })
-        // medusaIntegrationTestRunner runs migrations + link sync but not
-        // migration scripts (db:migrate does), so apply the project script here.
         await uniqueCustomerScript({ container, args: [] })
 
         const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)

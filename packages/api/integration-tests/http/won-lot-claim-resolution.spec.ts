@@ -30,13 +30,6 @@ import { CLAIM_CONFIRM_WINDOW_MS } from "../../src/workflows/steps/claim"
 
 jest.setTimeout(120 * 1000)
 
-// US-056 T-056.1a (AC1, AC2 data half, D-038, D-054 literal, D-055, D-058):
-// the farmer resolves an approved claim (`approved → resolved`) and the winner
-// confirms it (`resolved → confirmed`). Every other source status is 409 and
-// the row does not move; another farm's claim and another customer's claim are
-// 404; a farm that is not open is 403 (the open gate stays on resolve, D-054);
-// no money and no ledger row moves; the responses carry no video key, URL,
-// phone or customer id.
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -78,8 +71,6 @@ medusaIntegrationTestRunner({
     const wallets = () =>
       getContainer().resolve<WalletModuleService>(WALLET_MODULE)
 
-    // A farmer as US-020 leaves one. `approve` is off by default, so the farm
-    // is `pending_approval` until a test approves it.
     const registerFarm = async (options: { approve?: boolean } = {}) => {
       const container = getContainer()
       const email = `claim-resolve-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -121,7 +112,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A winner with a phone set, so a leak would show (D-052).
     const winner = async () => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -141,8 +131,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A `delivered` lot, seeded through the module service (the paid/delivered
-    // routes are parked, never a route in this spec).
     const lot = async (options: { sellerId: string; winnerId: string }) => {
       const [event] = await auctions().createAuctions([
         {
@@ -175,7 +163,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // One private video + one claim, as T-054.1a's POST leaves them.
     const claim = async (options: {
       sellerId: string
       customerId: string
@@ -278,7 +265,6 @@ medusaIntegrationTestRunner({
           status: "resolved",
           remedy: "refund",
           opened_at: new Date(row.created_at).toISOString(),
-          // Not decided again by resolving.
           farmer_decided_at: null,
           decision_reason: null,
           resolved_at: expect.any(String),
@@ -291,14 +277,11 @@ medusaIntegrationTestRunner({
           before
         )
 
-        // The module read agrees.
         const stored = await claimById(row.id)
         expect(stored.status).toEqual("resolved")
         expect(sameSecond(stored.resolved_at, res.data.claim.resolved_at)).toBe(true)
         expect(stored.confirmed_at).toBeNull()
 
-        // AC2 data half: the farmer's deadline is readable as approved_at + 3
-        // days, from the stored row (T-056.1b mirrors the same constant).
         expect(sameSecond(stored.approved_at, res.data.claim.approved_at)).toBe(true)
         expect(CLAIM_CONFIRM_WINDOW_MS).toEqual(3 * DAY)
       })
@@ -331,9 +314,6 @@ medusaIntegrationTestRunner({
         expect((await resolve(farm.vendor, approved.id)).status).toEqual(200)
         const resolvedAt = (await claimById(approved.id)).resolved_at
 
-        // A repeat is 409. Medusa rewrites a 409 body to `invalid_state_error`
-        // (the step throws `claim_not_approved` internally; CLAUDE.md §9 says
-        // apps key on the status), and the first resolution stays.
         const repeat = await api
           .post(`/vendor/claims/${approved.id}/resolve`, null, {
             headers: farm.vendor,
@@ -347,7 +327,6 @@ medusaIntegrationTestRunner({
         expect(after.status).toEqual("resolved")
         expect(sameSecond(after.resolved_at, new Date(String(resolvedAt)).toISOString())).toBe(true)
 
-        // The other statuses are all refused.
         for (const status of ["open", "disputed", "rejected", "confirmed"]) {
           const { claim: row } = await claim({
             sellerId: farm.seller.id,
@@ -491,7 +470,6 @@ medusaIntegrationTestRunner({
         })
         expect(await statusOf(resolve(pending.vendor, pendingClaim.claim.id))).toEqual(403)
 
-        // Rejection is Mercur's suspend before approval (D-015).
         const rejected = await registerFarm()
         await suspendSellerWorkflow(getContainer()).run({
           input: { seller_id: rejected.seller.id, reason: "Data tidak valid." },
@@ -504,8 +482,6 @@ medusaIntegrationTestRunner({
         })
         expect(await statusOf(resolve(rejected.vendor, rejectedClaim.claim.id))).toEqual(403)
 
-        // Suspended after approval. The open gate stays on resolve, so D-060
-        // (accept/dispute only) does not apply here.
         const suspended = await registerFarm({ approve: true })
         const suspendedClaim = await claim({
           sellerId: suspended.seller.id,
@@ -527,7 +503,6 @@ medusaIntegrationTestRunner({
           status: "approved",
           approvedAgoMs: HOUR,
         })
-        // Mercur refuses to terminate an open farm: suspend first.
         await suspendSellerWorkflow(getContainer()).run({
           input: { seller_id: terminated.seller.id, reason: "qa suspend" },
         })
@@ -538,7 +513,6 @@ medusaIntegrationTestRunner({
           await statusOf(resolve(terminated.vendor, terminatedClaim.claim.id))
         ).toEqual(403)
 
-        // No refused call moved a claim.
         for (const id of [
           pendingClaim.claim.id,
           rejectedClaim.claim.id,
@@ -562,7 +536,6 @@ medusaIntegrationTestRunner({
         })
 
         expect(await statusOf(api.post(`/vendor/claims/${row.id}/resolve`, null))).toEqual(401)
-        // Mercur's ensureSellerMiddleware: missing header is NOT_ALLOWED (400).
         expect(
           await statusOf(
             api.post(`/vendor/claims/${row.id}/resolve`, null, {
@@ -640,7 +613,6 @@ medusaIntegrationTestRunner({
           approvedAgoMs: HOUR,
         })
 
-        // A wallet each with one opening ledger row, so a stray write shows.
         const [sellerWallet, buyerWallet] = await wallets().createWallets([{}, {}])
         await wallets().createWalletTransactions([
           { wallet_id: sellerWallet.id, type: "manual_topup", amount: 100_000 },
@@ -716,7 +688,6 @@ medusaIntegrationTestRunner({
           approvedAgoMs: HOUR,
         })
 
-        // The mutation succeeds, then releaseLockStep throws.
         const locking = getContainer().resolve(Modules.LOCKING)
         const release = jest
           .spyOn(locking, "release")

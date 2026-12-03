@@ -7,7 +7,6 @@ import { ADMIN_FARM_FIELDS, type AdminFarm, toAdminFarms } from "../route"
 
 export type AdminFarmResponse = { farm: AdminFarm }
 
-// US-021 T-021.1 (AC1): one farm with its private registration data.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<AdminFarmResponse>

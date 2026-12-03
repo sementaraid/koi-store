@@ -14,12 +14,6 @@ import { winnersById } from "../../vendor/claims/route"
 import { lotNumbers } from "../../store/lots/route"
 import type { AdminGetPayoutsParamsType } from "./validators"
 
-// US-110 T-110.3 (AC4, D-002, D-078): the admin-koi "Pembayaran ke farm"
-// queue. `due` by default, oldest due first. The winner is a masked name only
-// (D-042); the farm's bank account stays behind the logged reveal
-// (`/admin/farms/:id/reveal`, D-042). No file key or URL: the proof has its own
-// admin-only stream route.
-// Medusa's /admin auth rejects any non-admin actor before this runs.
 
 export type AdminPayoutRefund = {
   kind: PayoutRefundKind
@@ -39,7 +33,6 @@ export type AdminPayoutRow = {
   due_at: string | null
   has_arrival_proof: boolean
   arrival_proof_uploaded_at: string | null
-  // D-078: null until the admin records the transfer.
   bank_fee: number | null
   net_amount: number | null
   paid_at: string | null
@@ -54,11 +47,7 @@ export type AdminPayout = AdminPayoutRow & {
   title: string | null
   farm: { id: string; name: string }
   winner: { name: string } | null
-  // A due payout is unpaid past its due date. There is no separate grace
-  // period in D-069/D-074, so every `due` row is flagged.
   overdue: boolean
-  // AC6 / D-075: true only where `POST /admin/payouts/:id/refund` would
-  // accept the refund. admin-koi hides the refund action unless this is true.
   refund_eligible: boolean
 }
 
@@ -97,8 +86,6 @@ type PayoutRow = {
 const iso = (value: unknown): string | null =>
   value ? new Date(value as string).toISOString() : null
 
-// The fields every admin read uses, so one serializer serves the list and the
-// pay/refund responses.
 export const ADMIN_PAYOUT_FIELDS = [
   "id",
   "lot_id",
@@ -135,7 +122,6 @@ export const toAdminPayoutRow = (row: PayoutRow): AdminPayoutRow => {
     has_arrival_proof: !!row.arrival_proof_file_key,
     arrival_proof_uploaded_at: iso(row.arrival_proof_uploaded_at),
     bank_fee: fee,
-    // D-078: net = gross - fee, never below 0. Null until the fee is recorded.
     net_amount: fee === null ? null : Math.max(0, gross - fee),
     paid_at: iso(row.paid_at),
     paid_by: row.paid_by ?? null,
@@ -190,11 +176,8 @@ export const GET = async (
   })
   const payouts = data as unknown as PayoutRow[]
 
-  // One lot read for the page: farm name, product title, winner and the
-  // auction id used to derive `Lot #NN` (same derivation as the storefront).
   const lotIds = [...new Set(payouts.map((row) => row.lot_id))]
   const lots = new Map<string, LotRow>()
-  // AC6 / D-075: the claim decides whether a delivered lot's refund applies.
   const claims = new Map<string, { status: string; remedy: string }>()
   if (lotIds.length) {
     const { data: lotData } = await query.graph({
@@ -215,7 +198,6 @@ export const GET = async (
       lots.set(lot.id, lot)
     }
 
-    // One claim per lot (DB unique), so the map is exact.
     const { data: claimData } = await query.graph({
       entity: "claim",
       fields: ["id", "lot_id", "status", "remedy"],

@@ -98,7 +98,6 @@ medusaIntegrationTestRunner({
           bank_account_holder: "",
         })
 
-        // GET is read-only: no row was created.
         const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
         const { data } = await query.graph({
           entity: "platform_setting",
@@ -119,7 +118,6 @@ medusaIntegrationTestRunner({
         expect(response.data.settings.bank_name).toEqual("BCA")
         expect(response.data.settings.max_lots_per_auction).toEqual(20)
 
-        // The row persists for the next read.
         const read = await api.get("/admin/settings", {
           headers: { authorization: `Bearer ${token}` },
         })
@@ -137,7 +135,6 @@ medusaIntegrationTestRunner({
 
         expect(error.response.status).toEqual(400)
 
-        // Nothing changed.
         const read = await api.get("/admin/settings", {
           headers: { authorization: `Bearer ${token}` },
         })
@@ -177,8 +174,6 @@ medusaIntegrationTestRunner({
         await api.post("/admin/settings", { extend_window_minutes: 7 }, auth)
 
         const container = getContainer()
-        // The integration runner runs module migrations but not migration
-        // scripts (db:migrate does), so apply the project's index here.
         await platformSettingSingleton({ container, args: [] })
         const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
         await expect(
@@ -188,13 +183,11 @@ medusaIntegrationTestRunner({
 
       it("releases the lock when a save fails", async () => {
         const auth = { headers: { authorization: `Bearer ${token}` } }
-        // min > max: fails after the lock is taken.
         const failed = await api
           .post("/admin/settings", { auction_min_days: 30 }, auth)
           .catch((e: { response: { status: number } }) => e)
         expect(failed.response.status).toEqual(400)
 
-        // A later save still gets the lock; otherwise it times out at 10s.
         const after = await api.post(
           "/admin/settings",
           { extend_window_minutes: 6 },

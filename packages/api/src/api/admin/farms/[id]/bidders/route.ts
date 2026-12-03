@@ -10,13 +10,7 @@ import { winnersById } from "../../../../vendor/claims/route"
 import { isShillShare, isShillUnpaid } from "../../../../../utils/shill"
 import type { AdminGetFarmBiddersParamsType } from "./validators"
 
-// US-071 T-071.1 (AC1–AC3, D-002, D-028, D-037, D-042). Per-farmer bidder table
-// for the admin: bid count, lots bid on, wins, unpaid wins, and the two flags.
-// Every count is all time; removed bids never count (US-072 AC2). Read only —
-// nothing is written and nothing acts on a flag (the admin bans by hand).
-// Full name plus opaque customer id, no contact field, like the report rows.
 
-// A lot that ever had a winner (D-037's win statuses).
 const WIN_STATUSES = ["won", "paid", "shipped", "delivered", "claimed"] as const
 
 export type AdminFarmBidderFlags = { share: boolean; unpaid: boolean }
@@ -53,7 +47,6 @@ type BidRow = {
   removed_at: Date | string | null
 }
 
-// Medusa's /admin auth rejects any non-admin actor before this runs (D-002).
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, AdminGetFarmBiddersParamsType>,
   res: MedusaResponse<AdminFarmBiddersResponse>
@@ -72,7 +65,6 @@ export const GET = async (
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Kebun tidak ditemukan.")
   }
 
-  // 1. The farmer's lots, one read. Their ids scope the farm bids below.
   const { data: lots } = await query.graph({
     entity: "lot",
     fields: ["id", "status", "winner_customer_id"],
@@ -81,7 +73,6 @@ export const GET = async (
   const lotRows = lots as LotRow[]
   const lotIds = lotRows.map((lot) => lot.id)
 
-  // 2. Farm bids, one read. Removed rows are dropped in memory.
   const { data: farmBidData } = lotIds.length
     ? await query.graph({
         entity: "bid",
@@ -102,10 +93,8 @@ export const GET = async (
     set.add(bid.lot_id)
     farmLotsByBidder.set(bid.customer_id, set)
   }
-  // A row exists only when the bidder bid on the farm (farm_bids > 0).
   const bidderIds = [...farmBidCount.keys()]
 
-  // 3. Wins: lots of this farmer won by each bidder, all time.
   const winsByBidder = new Map<string, number>()
   for (const lot of lotRows) {
     const winner = lot.winner_customer_id
@@ -115,7 +104,6 @@ export const GET = async (
     winsByBidder.set(winner, (winsByBidder.get(winner) ?? 0) + 1)
   }
 
-  // 4. Unpaid wins: one `lot_report` row per report (D-037), counted per winner.
   const { data: reportData } = await query.graph({
     entity: "lot_report",
     fields: ["winner_customer_id"],
@@ -129,7 +117,6 @@ export const GET = async (
     )
   }
 
-  // 5. Denominator: every non-removed bid by these bidders, any farmer.
   const { data: allBidData } = bidderIds.length
     ? await query.graph({
         entity: "bid",
@@ -162,7 +149,6 @@ export const GET = async (
     }
   })
 
-  // Flagged first, then the busiest bidder; paginate after the computation.
   bidders.sort(
     (a, b) =>
       Number(b.flagged) - Number(a.flagged) ||

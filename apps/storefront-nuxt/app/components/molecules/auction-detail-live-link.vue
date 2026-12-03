@@ -5,8 +5,6 @@ import { useFarmAuction } from '~/composables/use-farm-auction'
 
 const ALLOWED_HOSTS = ['youtube.com', 'youtu.be', 'instagram.com']
 
-// Same rule as the backend (D-061): https only, YouTube or Instagram, and a
-// path to follow. A bare host carries no stream.
 const isLiveStreamUrl = (value: string) => {
   let url: URL
   try {

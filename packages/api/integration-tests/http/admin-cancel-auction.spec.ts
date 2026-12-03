@@ -12,10 +12,6 @@ import type WalletModuleService from "../../src/modules/wallet/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-091 T-091.1b (AC2, AC3, D-020, D-022, D-034, D-035, D-055): the admin
-// cancels a `live` auction. Each participant's own recorded `join_fee` comes
-// back as a `refund` (+) row; the listing fee never does; the open lots are
-// `cancelled` with the same reason, a `won` lot is untouched.
 
 const DAY = 24 * 60 * 60 * 1000
 const JOIN_FEE = 100_000
@@ -134,7 +130,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // The listing fee the approve workflow charges: one `listing_fee` (−) row.
     const chargeListingFee = async (auctionId: string) => {
       const [wallet] = await wallets().createWallets([{}])
       await wallets().createWalletTransactions([
@@ -188,8 +183,6 @@ medusaIntegrationTestRunner({
         current_price: number
       }>
 
-    // A live auction with a listing fee, 3 open lots, 1 won lot, and two
-    // participants who each paid a real join fee.
     const ready = async () => {
       const event = await auction()
       const farmerWallet = await chargeListingFee(event.id)
@@ -254,15 +247,12 @@ medusaIntegrationTestRunner({
       )
       expect(refunds.every((r) => r.created_by === "refund")).toBe(true)
 
-      // Balances rise by exactly the refunded fees.
       expect(await balanceOf(first.walletId)).toEqual(before.first + JOIN_FEE)
       expect(await balanceOf(second.walletId)).toEqual(before.second + JOIN_FEE)
-      // One batched append: exactly two new rows.
       expect((await wallets().listWalletTransactions()).length).toEqual(
         before.ledger + 2
       )
 
-      // The listing fee row stays; no listing-fee refund exists.
       const listing = (await ledgerOf(farmerWallet)).filter(
         (t) => t.reference === event.id && t.type === "listing_fee"
       )
@@ -319,8 +309,6 @@ medusaIntegrationTestRunner({
       expect(rows.some((r) => r.wallet_id === free.walletId)).toBe(false)
     })
 
-    // US-111 fix round: cancelling a lot refunds its joins (reference = lot
-    // id); the later auction cancel must not refund the same charges again.
     it("refunds each join once when a lot is cancelled before its auction", async () => {
       const event = await auction()
       const refunded = await lot(event.id)
@@ -339,17 +327,14 @@ medusaIntegrationTestRunner({
 
       const res = await cancel(event.id)
       expect(res.status).toEqual(200)
-      // Only the other lot's join is still outstanding.
       expect(res.data.refund).toEqual({ participants: 1, total: JOIN_FEE })
 
       const refunds = await allRefunds()
       expect(refunds).toHaveLength(3)
       for (const buyer of [first, second, third]) {
         expect(refunds.filter((r) => r.wallet_id === buyer.walletId)).toHaveLength(1)
-        // 150.000 − 100.000 charge + 100.000 refund.
         expect(await balanceOf(buyer.walletId)).toEqual(150_000)
       }
-      // No second refund references the already-cancelled lot.
       expect(refunds.filter((r) => r.reference === refunded.id)).toHaveLength(2)
     })
 
@@ -364,17 +349,11 @@ medusaIntegrationTestRunner({
       expect(afterAuction).toHaveLength(1)
       expect(afterAuction[0].reference).toEqual(event.id)
 
-      // The auction cancel already cancelled the lot, so the admin lot cancel
-      // is refused and appends nothing.
       expect((await failure(cancelLot(open.id))).status).toEqual(409)
       expect(await allRefunds()).toHaveLength(1)
       expect(await balanceOf(first.walletId)).toEqual(150_000)
     })
 
-    // US-111 fix round: join-lot takes the auction lock, so a join can never
-    // insert its participant and charge after the refund read without being
-    // refunded. Either order leaves the buyer's balance unchanged and at most
-    // one refund per charge.
     it("never charges a join that races the auction cancel", async () => {
       const event = await auction()
       const seeded = await lot(event.id)
@@ -433,14 +412,11 @@ medusaIntegrationTestRunner({
 
         const refused = await failure(cancel(event.id))
         expect(refused.status).toEqual(409)
-        // Medusa's handler replaces the CONFLICT code/message at HTTP level;
-        // the step's `auction_not_cancellable` stays for internal callers.
         const stored = await storedAuction(event.id)
         expect(stored.status).toEqual(status)
         expect(stored.cancel_reason).toBeNull()
         expect(await refundsFor(event.id)).toHaveLength(0)
         expect((await wallets().listWalletTransactions()).length).toEqual(before)
-        // Unused wallet keeps the check honest about a stray write.
         expect(await balanceOf(wallet.id)).toEqual(0)
       }
     })
@@ -491,7 +467,6 @@ medusaIntegrationTestRunner({
       }
       expect(await refundsFor(event.id)).toHaveLength(0)
 
-      // A retry refunds exactly once.
       expect((await cancel(event.id)).status).toEqual(200)
       expect(await refundsFor(event.id)).toHaveLength(2)
     })
@@ -507,7 +482,6 @@ medusaIntegrationTestRunner({
 
       const all = await wallets().listWalletTransactions()
       expect(all.filter((t) => t.type === "adjustment")).toHaveLength(0)
-      // The listing fee row, the two joins and the two refunds: nothing else.
       expect(all.length).toEqual(before + 2)
 
       const {

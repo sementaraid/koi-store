@@ -22,7 +22,6 @@ const tab = ref<OrderTab>('all')
 const filtered = computed(() =>
   tab.value === 'all' ? orders.value : orders.value.filter((order) => orderStatus(order).tab === tab.value),
 )
-// Counts are exact only when every order is loaded (the list stops at 20).
 const counts = computed(() =>
   (data.data.value?.count ?? 0) > orders.value.length
     ? null

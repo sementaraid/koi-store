@@ -47,14 +47,11 @@ type WonStepsInput = Pick<
   WonLotRow,
   'status' | 'closed_at' | 'paid_at' | 'shipped_at' | 'delivered_at'
 > & {
-  // Optional so the farmer's SoldLot (which has no proof) can reuse the steps.
   proof?: Pick<WonLotRow['proof'], 'status' | 'uploaded_at'> | null
 }
 
 export const wonSteps = (lot: WonStepsInput): WonStep[] => {
   const index = currentStep(lot.status)
-  // D-072 / US-109: while the transfer proof waits for the admin, the current
-  // "Dibayar" step shows when the winner uploaded it.
   const proofUploadedAt = lot.proof?.status === 'pending' ? lot.proof.uploaded_at : null
   const dates = [lot.closed_at, lot.paid_at ?? proofUploadedAt, lot.shipped_at, lot.delivered_at]
   return WON_STEPS.map((label, position) => ({
@@ -64,7 +61,6 @@ export const wonSteps = (lot: WonStepsInput): WonStep[] => {
   }))
 }
 
-// Ported from apps/storefront-koi/src/lib/helpers/claim.ts.
 export const claimStatusLabel = (status: string) => {
   switch (status) {
     case 'open':

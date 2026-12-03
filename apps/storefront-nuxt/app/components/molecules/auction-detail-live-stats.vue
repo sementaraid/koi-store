@@ -12,8 +12,6 @@ const props = defineProps<{
 const lots = computed(() => props.auction.lots)
 const publicList = computed(() => Object.values(props.publicLots))
 
-// Bid counts come from the public lot pages; one failed read marks the whole
-// column unavailable rather than showing a believable wrong total.
 const totalBids = computed(() => {
   if (props.bidsError) return null
   return publicList.value.reduce((total, lot) => total + (lot?.bid_count ?? 0), 0)
@@ -33,8 +31,6 @@ const obTotal = computed(() => lots.value.reduce((total, lot) => total + lot.ob,
 const closesAt = computed(() => Date.parse(props.auction.end_at))
 const closed = computed(() => closesAt.value <= props.now)
 
-// Compact form of the v5 mockup ("2h 22j 14m"). The scheduled end is the
-// reference; individual lots can extend past it.
 const countdown = computed(() => {
   const total = Math.max(0, Math.floor((closesAt.value - props.now) / 1000))
   const days = Math.floor(total / 86_400)

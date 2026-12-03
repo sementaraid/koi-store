@@ -22,10 +22,6 @@ import {
 
 jest.setTimeout(120 * 1000)
 
-// US-055 T-055.1a (AC1, D-038, D-054, mvp-Q45 a, D-018, D-042, D-052, D-055):
-// the farmer accepts (`open → approved`) or disputes (`open → disputed`); every
-// other source status is 409 and the row does not move; another farm's claim is
-// 404; a farm that is not open is 403; the response carries names only.
 
 const HOUR = 60 * 60 * 1000
 const VIDEO = Buffer.from("fake-mp4-bytes-for-the-unboxing-claim")
@@ -47,8 +43,6 @@ medusaIntegrationTestRunner({
     const moderation = () =>
       getContainer().resolve<ModerationModuleService>(MODERATION_MODULE)
 
-    // A farmer as US-020 leaves one. `approve` is off by default, so the farm
-    // is `pending_approval` until a test approves it.
     const registerFarm = async (options: { approve?: boolean } = {}) => {
       const container = getContainer()
       const email = `claim-decision-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -90,7 +84,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A winner with a phone set, so a leak would show (D-052).
     const winner = async () => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -104,8 +97,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // T-054.1 readiness: paid/delivered routes are parked, so lots are seeded
-    // through the module service (never a route).
     const lot = async (options: { sellerId: string; winnerId: string }) => {
       const [event] = await auctions().createAuctions([
         {
@@ -138,7 +129,6 @@ medusaIntegrationTestRunner({
       return row.id
     }
 
-    // One private video + one `open` claim, as T-054.1a's POST leaves them.
     const claim = async (options: {
       sellerId: string
       customerId: string
@@ -209,21 +199,16 @@ medusaIntegrationTestRunner({
           approved_at: expect.any(String),
           farmer_decided_at: expect.any(String),
           decision_reason: null,
-          // US-056 fields on the shared row: unset until resolved/confirmed.
           resolved_at: null,
           confirmed_at: null,
         })
-        // The server's clock, not the caller's, and the same instant on both.
         expect(new Date(res.data.claim.approved_at).getTime()).toBeGreaterThanOrEqual(
           before
         )
         expect(res.data.claim.approved_at).toEqual(res.data.claim.farmer_decided_at)
 
-        // The module read agrees with the response.
         const stored = await claimById(row.id)
         expect(stored.status).toEqual("approved")
-        // The DB column keeps whole seconds; the response takes the step's
-        // Date, so compare inside one second.
         const sameSecond = (a: string | Date | null, b: string) =>
           Math.abs(new Date(String(a)).getTime() - new Date(b).getTime()) < 1000
         expect(sameSecond(stored.approved_at, res.data.claim.approved_at)).toBe(true)
@@ -253,7 +238,6 @@ medusaIntegrationTestRunner({
           approved_at: null,
           farmer_decided_at: expect.any(String),
           decision_reason: null,
-          // US-056 fields on the shared row: unset until resolved/confirmed.
           resolved_at: null,
           confirmed_at: null,
         })
@@ -293,7 +277,6 @@ medusaIntegrationTestRunner({
             })
           )
         ).toEqual(409)
-        // The refused calls wrote nothing.
         const stillApproved = await claimById(accepted.id)
         expect(stillApproved.status).toEqual("approved")
         expect(
@@ -375,7 +358,6 @@ medusaIntegrationTestRunner({
       it("403s a pending, a suspended and a terminated farm (D-054, mvp-Q45 a)", async () => {
         const buyer = await winner()
 
-        // pending_approval: registerFarm leaves it there.
         const pending = await registerFarm()
         const pendingClaim = await claim({
           sellerId: pending.seller.id,
@@ -410,7 +392,6 @@ medusaIntegrationTestRunner({
           sellerId: terminated.seller.id,
           customerId: buyer.id,
         })
-        // Mercur refuses to terminate an open farm: suspend first.
         await suspendSellerWorkflow(getContainer()).run({
           input: { seller_id: terminated.seller.id, reason: "qa suspend" },
         })
@@ -425,7 +406,6 @@ medusaIntegrationTestRunner({
           )
         ).toEqual(403)
 
-        // No refused call moved a claim.
         for (const id of [
           pendingClaim.id,
           suspendedClaim.id,
@@ -446,7 +426,6 @@ medusaIntegrationTestRunner({
         expect(
           await statusOf(api.post(`/vendor/claims/${row.id}/accept`, null))
         ).toEqual(401)
-        // Mercur's ensureSellerMiddleware: missing header is NOT_ALLOWED (400).
         expect(
           await statusOf(
             api.post(`/vendor/claims/${row.id}/accept`, null, {
@@ -509,8 +488,6 @@ medusaIntegrationTestRunner({
           customerId: buyer.id,
         })
 
-        // The decide step succeeds, then releaseLockStep throws: decide's
-        // compensation must put the row back to `open`.
         const locking = getContainer().resolve(Modules.LOCKING)
         const release = jest
           .spyOn(locking, "release")

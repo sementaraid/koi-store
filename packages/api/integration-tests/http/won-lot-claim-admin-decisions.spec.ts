@@ -18,11 +18,6 @@ import {
 
 jest.setTimeout(120 * 1000)
 
-// US-055 T-055.1b (AC2, D-038, D-055, D-018, D-042): admin decides a disputed
-// claim (`approved` or `rejected`), the decision is final and carries a written
-// reason; only `disputed` is decidable (409 `claim_not_disputed`); a blank
-// reason is 400; the admin queue filters by status; the response carries names
-// only, no video key, URL, phone or customer id.
 
 const HOUR = 60 * 60 * 1000
 const VIDEO = Buffer.from("fake-mp4-bytes-for-the-unboxing-claim")
@@ -66,7 +61,6 @@ medusaIntegrationTestRunner({
     const moderation = () =>
       getContainer().resolve<ModerationModuleService>(MODERATION_MODULE)
 
-    // A winner with a phone set, so a leak would show (D-052).
     const winner = async () => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -93,8 +87,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // Lots and claims are seeded through the module services (the paid/delivered
-    // routes are parked, never a route in this spec).
     const claim = async (options: {
       sellerId: string
       customerId: string
@@ -213,7 +205,6 @@ medusaIntegrationTestRunner({
           decided_at: expect.any(String),
           decision_reason: "Video menunjukkan ikan mati saat tiba.",
         })
-        // The server's clock, not the caller's.
         expect(new Date(res.data.claim.approved_at).getTime()).toBeGreaterThanOrEqual(
           before
         )
@@ -224,7 +215,6 @@ medusaIntegrationTestRunner({
         expect(stored.decision_reason).toEqual(
           "Video menunjukkan ikan mati saat tiba."
         )
-        // The DB column keeps whole seconds, so compare inside one second.
         const sameSecond = (a: string | Date | null, b: string) =>
           Math.abs(new Date(String(a)).getTime() - new Date(b).getTime()) < 1000
         expect(sameSecond(stored.approved_at, res.data.claim.approved_at)).toBe(
@@ -305,14 +295,12 @@ medusaIntegrationTestRunner({
               )
             )
           ).toEqual(409)
-          // The refused calls wrote nothing.
           const stored = await claimById(row.id)
           expect(stored.status).toEqual(status)
           expect(stored.decided_by).toBeNull()
           expect(stored.decision_reason).toBeNull()
         }
 
-        // The decision is final: reject after approve is refused.
         const disputed = await claim({
           sellerId: farm.id,
           customerId: buyer.id,
@@ -378,7 +366,6 @@ medusaIntegrationTestRunner({
           }
         }
 
-        // The refused calls left the claim disputed.
         const stored = await claimById(row.id)
         expect(stored.status).toEqual("disputed")
         expect(stored.decided_by).toBeNull()
@@ -477,8 +464,6 @@ medusaIntegrationTestRunner({
           status: "disputed",
         })
 
-        // The decide step succeeds, then releaseLockStep throws: decide's
-        // compensation must put the row back to `disputed` with no decision.
         const locking = getContainer().resolve(Modules.LOCKING)
         const release = jest
           .spyOn(locking, "release")
@@ -540,8 +525,6 @@ medusaIntegrationTestRunner({
 
         for (const body of [approve.data, reject.data, list.data]) {
           const json = JSON.stringify(body)
-          // `seller.customer_id` is the farm's own member account (T-059.2),
-          // never the winner's; the winner's id must not appear.
           for (const forbidden of [
             "private-",
             "http",

@@ -6,25 +6,17 @@ import { ROOT, bin, fail, run } from "../cli"
 import { containerDatabaseUrl, postgresEnv, startLocalServices } from "../local-services"
 import { buildImage } from "./build"
 
-/** Mercur's own panels and stock storefront stay out of dev (D-002, D-004). Dev runs the Nuxt storefront, not storefront-koi. */
 const EXCLUDED_WORKSPACES = ["@acme/admin", "storefront", "@acme/vendor", "storefront-koi"]
 
 const IMAGE = "koi-store:local"
 const COMPOSE_FILES = ["compose.local.yaml", "compose.apps.yaml", "compose.docker-local.yaml"]
 const APP_SERVICES = ["api", "storefront", "admin"]
-/** The host ports compose.docker-local.yaml publishes; host dev uses the same ones (plan Ports). */
 const APP_PORTS = [
   { port: 9000, app: "api" },
   { port: 3002, app: "admin-koi" },
   { port: 3003, app: "storefront (Nuxt)" },
 ]
 
-/**
- * Runs every Koi app through turbo with the decrypted env file on top of the
- * shell's env, so the file's values win. turbo.json `dev.passThroughEnv`
- * lists which of them reach the apps. Local Postgres and Mailpit start first
- * (plan R5). `--docker` runs the production image instead.
- */
 export const dev: Handler = async ({ values, docker }) => {
   if (docker) return devDocker(values)
   await startLocalServices(values)
@@ -32,11 +24,6 @@ export const dev: Handler = async ({ values, docker }) => {
   return run([bin("turbo"), "run", "dev", ...filters], { ...process.env, ...values })
 }
 
-/**
- * US-116: the api, admin and storefront containers from koi-store:local on
- * 127.0.0.1:9000/3002/3003. Compose runs attached to this terminal, so the
- * logs show here and Ctrl+C stops the app containers.
- */
 async function devDocker(values: Record<string, string>): Promise<number> {
   await assertPortsFree()
   await ensureImage(values)
@@ -46,7 +33,6 @@ async function devDocker(values: Record<string, string>): Promise<number> {
   return run(["docker", "compose", ...files, "--env-file", "/dev/null", "up", ...APP_SERVICES], containerEnv(values))
 }
 
-/** Refuses before anything starts, naming each port that host dev (or anything else) holds. */
 async function assertPortsFree(): Promise<void> {
   const listening = await Promise.all(APP_PORTS.map(({ port }) => isListening(port)))
   const held = APP_PORTS.filter((_, i) => listening[i]).map(({ port, app }) => `  127.0.0.1:${port} (${app})`)
@@ -68,7 +54,6 @@ function isListening(port: number): Promise<boolean> {
   })
 }
 
-/** Uses koi-store:local when it exists; builds it first when it doesn't. */
 async function ensureImage(values: Record<string, string>): Promise<void> {
   const inspect = await Bun.$`docker image inspect --format ${"{{.Created}}"} ${IMAGE}`.quiet().nothrow()
   if (inspect.exitCode === 0) {
@@ -80,11 +65,6 @@ async function ensureImage(values: Record<string, string>): Promise<void> {
   if (code !== 0) fail(`Building ${IMAGE} failed (docker build exited ${code}). See the output above.`)
 }
 
-/**
- * env-tooling-Q6 (a): inside the compose network the containers reach
- * Postgres, Mailpit and the API by service name, so these values differ from
- * the host run. Only what compose receives changes; .env.local stays as it is.
- */
 function containerEnv(values: Record<string, string>): Record<string, string | undefined> {
   return {
     ...process.env,

@@ -20,17 +20,12 @@ const statusOf = (p: Promise<unknown>) =>
     (e: HttpError) => e.response.status
   )
 
-// US-092 T-092.1 (AC1, AC6, D-043). A write through the real routes stores
-// ciphertext in the PII columns; the read path returns plaintext or a mask. The
-// direct database read is the proof: it sees `enc:v1:...`, not the value.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
   testSuite: ({ api, getContainer }) => {
     let storeHeaders: Record<string, string>
 
-    // migrationOnly mode skips the Custom Fields loader (see
-    // farm-registration.spec.ts).
     beforeAll(async () => {
       const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`
@@ -103,7 +98,6 @@ medusaIntegrationTestRunner({
       expect(isPiiEncrypted(stored)).toBe(true)
       expect(stored).not.toContain(CUSTOMER_PHONE)
 
-      // D-045: the owner still sees the plaintext on their own record.
       const login = await api.post(
         "/auth/customer/emailpass",
         { email, password: "Rahasia123!" },
@@ -117,7 +111,6 @@ medusaIntegrationTestRunner({
       })
       expect(me.data.customer.phone).toEqual(CUSTOMER_PHONE)
 
-      // An admin sees only the mask (D-042).
       const admin = await adminHeaders()
       const detail = await api.get(`/admin/customers/${customer.id}`, {
         headers: admin,
@@ -147,8 +140,6 @@ medusaIntegrationTestRunner({
         { headers: storeHeaders }
       )
 
-      // The real registration route: phone copied from the (encrypted)
-      // customer, bank details and Custom Fields encrypted by the middleware.
       const response = await api.post(
         "/vendor/sellers",
         {
@@ -191,7 +182,6 @@ medusaIntegrationTestRunner({
       const [farm] = ((farmResult.rows ?? farmResult) as { ktp_nik: string }[])
       const sellerPhone = await phoneRow("seller", sellerId)
 
-      // AC1: disk holds ciphertext for every in-scope column.
       for (const value of [
         sellerPhone,
         details.holder_name,
@@ -201,11 +191,8 @@ medusaIntegrationTestRunner({
         expect(isPiiEncrypted(value)).toBe(true)
       }
       expect(details.bank_name).toEqual("BCA") // not PII, stays plaintext
-      // The phone was copied from the already-encrypted customer: encrypting
-      // again must not double-wrap it.
       expect(sellerPhone).not.toContain("enc:v1:enc:v1:")
 
-      // Admin queue: masks computed from the plaintext, never ciphertext.
       const admin = await adminHeaders()
       const farmDetail = await api.get(`/admin/farms/${sellerId}`, { headers: admin })
       expect(farmDetail.data.farm).toMatchObject({
@@ -219,7 +206,6 @@ medusaIntegrationTestRunner({
       })
       expect(JSON.stringify(farmDetail.data)).not.toContain("enc:v1:")
 
-      // The logged reveal returns the plaintext (D-042).
       const reveal = await api.post(
         `/admin/farms/${sellerId}/reveal`,
         { field: "phone" },
@@ -227,8 +213,6 @@ medusaIntegrationTestRunner({
       )
       expect(reveal.data.value).toEqual(CUSTOMER_PHONE)
 
-      // The farmer's own record returns plaintext for their own fields (D-045).
-      // Sign in again: the member gains its seller role at registration.
       const memberAgain = await api.post(
         "/auth/member/emailpass",
         { email, password },
@@ -288,7 +272,6 @@ medusaIntegrationTestRunner({
       const [row] = (result.rows ?? result) as { phone: string }[]
       expect(isPiiEncrypted(row.phone)).toBe(true)
 
-      // The owner reads their own full address phone (D-045).
       const me = await api.get("/store/customers/me?fields=*addresses", {
         headers: { ...storeHeaders, authorization: `Bearer ${customerToken}` },
       })

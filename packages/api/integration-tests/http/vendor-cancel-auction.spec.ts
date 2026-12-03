@@ -21,10 +21,6 @@ import type WalletModuleService from "../../src/modules/wallet/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-060 T-060.1 (AC1–AC3, D-020, D-022, D-031, D-034, D-035, D-054): the
-// farmer cancels before the auction starts. Every joiner's own recorded
-// `join_fee` comes back as a `refund` (+) row; the listing fee never does; a
-// `live`/`closed`/`cancelled` auction is a 409; lots stay `open`.
 
 const DAY = 24 * 60 * 60 * 1000
 const FARMER_PHONE = "+6281234567890"
@@ -62,7 +58,6 @@ medusaIntegrationTestRunner({
     const query = () =>
       getContainer().resolve(ContainerRegistrationKeys.QUERY)
 
-    // An approved farm whose customer wallet holds `balance`, ready to submit.
     const registerFarm = async (options: { approve?: boolean; balance?: number } = {}) => {
       const container = getContainer()
       const email = `cancel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -139,14 +134,12 @@ medusaIntegrationTestRunner({
           photos: ["http://localhost:9000/static/koi.jpg"],
           ob: 1_000_000,
           kb: 100_000,
-          // US-105 (D-081): required on every new lot.
           variety: "Kohaku",
           size_cm: 55,
         },
       ],
     })
 
-    // A draft auction, owned by `vendor`.
     const createAuction = async (vendor: Record<string, string>) => {
       const category = await createCategory()
       const created = await api.post("/vendor/auctions", auctionBody(category.id), { headers: vendor })
@@ -154,7 +147,6 @@ medusaIntegrationTestRunner({
       return created.data.auction as { id: string; lots: { id: string }[] }
     }
 
-    // draft → pending_approval → scheduled (the listing fee charged).
     const scheduledAuction = async (farm: { vendor: Record<string, string> }) => {
       const auction = await createAuction(farm.vendor)
       expect((await api.post(`/vendor/auctions/${auction.id}/submit`, {}, { headers: farm.vendor })).status).toEqual(200)
@@ -167,7 +159,6 @@ medusaIntegrationTestRunner({
       return auction
     }
 
-    // A customer with a customer-token header and `balance` rupiah in a wallet.
     const buyer = async (balance: number) => {
       const container = getContainer()
       const [row] = await container
@@ -259,16 +250,13 @@ medusaIntegrationTestRunner({
       expect(refunds.map((r) => r.wallet_id).sort()).toEqual([first.walletId, second.walletId].sort())
       expect(refunds.every((r) => r.created_by === "refund")).toBe(true)
 
-      // Balances rise by exactly the refunded fees (150k − 100k + 100k).
       expect(await balanceOf(first.walletId)).toEqual(before.first + 100_000)
       expect(await balanceOf(second.walletId)).toEqual(before.second + 100_000)
       expect(await balanceOf(first.walletId) + (await balanceOf(second.walletId))).toEqual(
         before.first + before.second + 200_000
       )
-      // One batched append: exactly two new rows.
       expect((await wallets().listWalletTransactions()).length).toEqual(before.ledger + 2)
 
-      // AC2: the listing fee row stays; no listing-fee refund exists.
       const listing = (await ledgerOf(farm.walletId)).filter(
         (t) => t.reference === auction.id && t.type === "listing_fee"
       )
@@ -279,17 +267,14 @@ medusaIntegrationTestRunner({
         )
       ).toHaveLength(0)
 
-      // D-035: the lots are untouched and stay `open`, with no winner.
       const lot = await lotOf(auction.lots[0].id)
       expect(lot.status).toEqual("open")
       expect(lot.winner_customer_id).toBeNull()
       expect(lot.final_price).toBeNull()
-      // The close job skips a lot of a cancelled auction.
       const closed = await closeLotWorkflow(getContainer()).run({ input: { lot_id: lot.id } })
       expect(closed.result.status).toBeNull()
       expect((await lotOf(lot.id)).status).toEqual("open")
 
-      // No PII in the response.
       const body = JSON.stringify(res.data)
       for (const secret of [first.id, second.id, first.email, second.email, FARMER_PHONE, BUYER_PHONE]) {
         expect(body).not.toContain(secret)
@@ -297,9 +282,6 @@ medusaIntegrationTestRunner({
       expect(res.data.auction).not.toHaveProperty("participants")
     })
 
-    // US-111 fix round: a farmer cancel leaves the lots `open` (D-035), so an
-    // admin can still cancel a lot afterwards. Its joins were already refunded
-    // under the auction id; the lot cancel must append nothing more.
     it("writes no second refund when a lot is cancelled after the auction", async () => {
       const farm = await registerFarm({ balance: 1_000_000 })
       const auction = await scheduledAuction(farm)
@@ -344,8 +326,6 @@ medusaIntegrationTestRunner({
       expect(await statusOf(auction.id)).toEqual("pending_approval")
 
       const joiner = await buyer(150_000)
-      // Joining needs `scheduled`/`live` (D-048): seed the participant and its
-      // charge the way the join workflow writes them, then put it back.
       await auctions().updateAuctions([{ id: auction.id, status: "scheduled" }])
       await join(auction.lots[0].id, joiner.headers)
       await auctions().updateAuctions([{ id: auction.id, status: "pending_approval" }])
@@ -362,8 +342,6 @@ medusaIntegrationTestRunner({
       const auction = await scheduledAuction(farm)
       const paid = await buyer(150_000)
       const free = await buyer(0)
-      // The paid joiner charges at the real fee; the override then lets the
-      // second join at Rp0, which writes no `join_fee` row.
       await join(auction.lots[0].id, paid.headers)
       await auctions().updateAuctions([{ id: auction.id, fee_override_join_fee: 0 }])
       await join(auction.lots[0].id, free.headers)
@@ -455,7 +433,6 @@ medusaIntegrationTestRunner({
 
       const terminated = await registerFarm({ balance: 1_000_000 })
       const terminatedAuction = await scheduledAuction(terminated)
-      // Mercur refuses to terminate an open farm: suspend first.
       await suspendSellerWorkflow(container).run({
         input: { seller_id: terminated.seller.id, reason: "qa suspend" },
       })
@@ -493,11 +470,9 @@ medusaIntegrationTestRunner({
       spy.mockRestore()
       expect(failed.status).toEqual(500)
 
-      // The status step compensated back; no refund batch exists.
       expect(await statusOf(auction.id)).toEqual("scheduled")
       expect(await refundsFor(auction.id)).toHaveLength(0)
 
-      // A retry refunds exactly once.
       expect((await cancel(farm.vendor, auction.id)).status).toEqual(200)
       expect(await refundsFor(auction.id)).toHaveLength(1)
     })

@@ -1,6 +1,3 @@
-// US-054, US-056, US-110 (D-027, D-038, D-074, D-075): the buyer's claim and
-// arrival-proof rules, ported from apps/storefront-koi/src/lib/helpers/claim.ts
-// and lib/helpers/won-lot.ts. No file key or URL ever leaves the server (D-018).
 
 export const CLAIM_VIDEO_MAX_BYTES = 100 * 1024 * 1024
 export const ARRIVAL_PROOF_IMAGE_MAX_BYTES = 5 * 1024 * 1024

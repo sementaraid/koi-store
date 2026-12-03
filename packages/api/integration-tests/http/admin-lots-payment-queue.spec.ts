@@ -12,11 +12,6 @@ import type { LotStatus } from "../../src/modules/auction/models/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-108 T-108.3a / T-108.7 (AC5, AC7, D-002, D-042, D-068, D-079): the
-// admin-koi "Pembayaran pemenang" queue. Defaults to `won`, oldest deadline
-// first; `overdue=true` keeps lots past `closed_at + 24 h`; the winner's name
-// is masked and `winner_customer_id` carries the opaque id the strike call
-// needs. Admin token only.
 
 const DAY = 24 * 60 * 60 * 1000
 const OB = 1_000_000
@@ -70,8 +65,6 @@ medusaIntegrationTestRunner({
     const auctions = () =>
       getContainer().resolve<AuctionModuleService>(AUCTION_MODULE)
 
-    // One lot in its own closed auction. `closedOffsetMin` orders the list and
-    // decides `overdue` (deadline is +24 h).
     const lot = async (
       status: LotStatus,
       closedOffsetMin: number
@@ -178,13 +171,11 @@ medusaIntegrationTestRunner({
         title: expect.stringContaining("Kohaku"),
         seller: { name: farm.name },
         winner: { name: "B*** S******" },
-        // US-108 AC7: the id the strike call uses; no full name or other PII.
         winner_customer_id: winner.id,
         final_price: FINAL,
         closed_at: expect.any(String),
         pay_by: expect.any(String),
         overdue: true,
-        // US-109 T-109.1: no proof yet; never a key or URL.
         proof: {
           status: "none",
           has_image: false,
@@ -197,16 +188,11 @@ medusaIntegrationTestRunner({
       )
       expect(res.data.lots![1].overdue).toEqual(false)
 
-      // No full name or other PII anywhere in the body. The only winner id is
-      // the explicit `winner_customer_id` (AC7).
       const body = JSON.stringify(res.data)
       expect(body).not.toContain("Budi Santoso")
       expect(body).not.toMatch(/@test\.dev/)
     })
 
-    // D-079: the admin raises the non-payment from this queue. The strike call
-    // takes the row's lot id (the server resolves the winner) while the row's
-    // `winner_customer_id` feeds the history read.
     it("gives an overdue winner a strike from the queue row (AC7, D-079)", async () => {
       const overdue = await lot("won", 2 * 24 * 60)
       const queue = await list("?overdue=true")

@@ -4,13 +4,10 @@ import { uploadFilesStep } from "@medusajs/medusa/core-flows"
 export type UploadFarmFileWorkflowInput = {
   filename: string
   mimeType: string
-  // base64, as the File Module providers expect.
   content: string
   access: "public" | "private"
 }
 
-// T-020.5: one file, one upload. uploadFilesStep compensates by deleting the
-// file if a later step fails, so the route never leaves an orphan.
 export const uploadFarmFileWorkflow = createWorkflow(
   "upload-farm-file",
   function (input: UploadFarmFileWorkflowInput) {

@@ -14,8 +14,6 @@ export type StoreTopupRequest = {
   amount: number
   status: "pending" | "approved" | "rejected"
   reason: string | null
-  // US-011 fix: screenshots are private. Customers never get a URL or the
-  // file key; admin-koi streams the image via POST-authenticated admin route.
   has_screenshot: boolean
   created_at: string
 }
@@ -29,7 +27,6 @@ export type StoreTopupRequestsResponse = {
 
 export type StoreTopupRequestResponse = { request: StoreTopupRequest }
 
-// The fields of a multer memoryStorage file this route reads (no @types/multer).
 type UploadedFile = { mimetype: string; buffer: Buffer }
 
 const EXTENSION: Record<string, string> = {
@@ -54,8 +51,6 @@ const toStoreTopupRequest = (r: {
   created_at: new Date(r.created_at).toISOString(),
 })
 
-// US-011 AC1–AC2. The screenshot was parsed, type-checked and size-capped by
-// the multer middleware (src/api/middlewares.ts). The balance is not touched.
 export const POST = async (
   req: AuthenticatedMedusaRequest<StoreCreateTopupRequestInput> & {
     file?: UploadedFile
@@ -75,7 +70,6 @@ export const POST = async (
       customer_id: req.auth_context.actor_id,
       amount: req.validatedBody.amount,
       screenshot: {
-        // Not the client's filename: it is untrusted and ends up in a URL.
         filename: `bukti-transfer.${EXTENSION[file.mimetype]}`,
         mimeType: file.mimetype,
         content: file.buffer.toString("base64"),
@@ -86,8 +80,6 @@ export const POST = async (
   res.json({ request: toStoreTopupRequest(result) })
 }
 
-// US-011 AC4: the caller's own requests, newest first. Identity comes from
-// auth_context; requests hang off the caller's wallet (customer ↔ wallet link).
 export const GET = async (
   req: AuthenticatedMedusaRequest<StoreGetTopupRequestsParamsType>,
   res: MedusaResponse<StoreTopupRequestsResponse>

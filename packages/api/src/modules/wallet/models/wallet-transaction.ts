@@ -1,7 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 import { Wallet } from "./wallet"
 
-// plan.md "Transaction types"
 export const WALLET_TRANSACTION_TYPES = [
   "manual_topup",
   "join_fee",
@@ -12,10 +11,6 @@ export const WALLET_TRANSACTION_TYPES = [
 
 export type WalletTransactionType = (typeof WALLET_TRANSACTION_TYPES)[number]
 
-// Append-only ledger row. amount is signed whole rupiah.
-// The DML has no bigint type, so amount uses Medusa's money type (bigNumber:
-// exact `numeric`, no 32-bit cap, read back as a JS number). The check keeps it
-// a whole number, so it behaves as an integer column.
 export const WalletTransaction = model
   .define("wallet_transaction", {
     id: model.id({ prefix: "wtx" }).primaryKey(),

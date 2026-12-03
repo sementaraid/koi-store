@@ -4,9 +4,6 @@ import type {
 } from "@medusajs/framework/types"
 import { applicantsByEmail } from "../api/admin/farms/route"
 
-// US-059 (AC2, AC3): the strike window and the derived ban. Expiry is computed,
-// never a stored flag, so removing or ageing a strike lifts the ban with no
-// separate action.
 export const STRIKE_WINDOW_DAYS = 180
 
 const WINDOW_MS = STRIKE_WINDOW_DAYS * 24 * 60 * 60 * 1000
@@ -21,8 +18,6 @@ type StrikeRowLite = {
   created_at: Date | string
 }
 
-// Active = not removed and newer than 180 days. Exactly 180 days old is
-// expired.
 export const isActiveStrike = (
   row: { removed_at: Date | string | null; created_at: Date | string },
   now: Date
@@ -30,11 +25,8 @@ export const isActiveStrike = (
   row.removed_at === null &&
   new Date(row.created_at).getTime() > now.getTime() - WINDOW_MS
 
-// AC2: 2 active strikes = ban.
 export const isBanned = (activeCount: number): boolean => activeCount >= 2
 
-// One batched read for a whole page's customers (no per-row query). Every
-// requested id maps to a count, zero included.
 export const readActiveStrikeCounts = async (
   query: Query,
   customerIds: string[],
@@ -62,8 +54,6 @@ export const readActiveStrikeCounts = async (
   return counts
 }
 
-// D-003: a farm's member account holds the customer. Two batched reads for the
-// whole page (the sellers' member emails, then the customers), no per-row query.
 export const readSellerCustomerIds = async (
   container: MedusaContainer,
   query: Query,

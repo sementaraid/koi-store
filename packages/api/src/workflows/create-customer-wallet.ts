@@ -21,17 +21,11 @@ type CustomerProfile = {
   phone?: string | null
 }
 
-// Owner decision (T-010.5): a wallet exists once the registration profile is
-// complete: first name, last name and phone all non-empty after trim, matching
-// storefront-koi registerSchema.
 export const isProfileComplete = (c: CustomerProfile) =>
   [c.first_name, c.last_name, c.phone].every((v) => !!v?.trim())
 
 export type CreateCustomerWalletWorkflowInput = { customer_id: string }
 
-// Idempotent: the state is re-read under a per-customer lock, so duplicate or
-// concurrent events create at most one wallet. The unique index on the link
-// table (src/migration-scripts) is the database backstop.
 export const createCustomerWalletWorkflow = createWorkflow(
   "create-customer-wallet",
   function (input: CreateCustomerWalletWorkflowInput) {
@@ -66,7 +60,6 @@ export const createCustomerWalletWorkflow = createWorkflow(
 
     releaseLockStep({ key: lockKey })
 
-    // undefined when nothing was created (incomplete profile or wallet exists).
     const result = transform({ wallet }, ({ wallet }) => wallet ?? null)
 
     return new WorkflowResponse(result)

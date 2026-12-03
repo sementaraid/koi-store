@@ -8,10 +8,6 @@ import type {
 } from "@medusajs/framework/http"
 import { winnersById } from "../../../vendor/claims/route"
 
-// US-072 T-072.1b (D-002, D-042, D-052). One lot's bid list for the admin's
-// monitoring panel, removed rows included and marked. Full name plus opaque
-// customer id (as US-070/US-071); phone, email, NIK, bank and address are never
-// selected.
 
 export type AdminLiveLotBid = {
   id: string
@@ -62,9 +58,6 @@ type LotRow = {
   }[]
 }
 
-// Medusa's /admin auth rejects any non-admin actor before this runs (D-002).
-// 404 for an unknown lot only: the panel also opens a lot that has since closed
-// (T-072.2b shows no remove button there), so the admin can still read the audit.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<AdminLiveLotResponse>
@@ -105,12 +98,9 @@ export const GET = async (
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime() ||
       b.id.localeCompare(a.id)
   )
-  // One batched name read for the lot's bidders, no per-row query.
   const names = await winnersById(req.scope, [
     ...new Set(bids.map((bid) => bid.customer_id)),
   ])
-  // Same rule for the admins who removed bids. A deleted user keeps the id and
-  // gets no name.
   const removerIds = [...new Set(bids.map((bid) => bid.removed_by).filter(Boolean))] as string[]
   const removerNames = new Map<string, string>()
   if (removerIds.length) {

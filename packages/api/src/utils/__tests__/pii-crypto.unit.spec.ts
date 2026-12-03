@@ -5,8 +5,6 @@ import {
   isPiiEncrypted,
 } from "../pii-crypto"
 
-// US-092 T-092.1 (D-043). The envelope and the rules T-092.6's migration and
-// the write/read middleware both rely on.
 const TEST_KEY = Buffer.from(
   "0123456789abcdef0123456789abcdef",
   "utf8"
@@ -16,7 +14,6 @@ const withKey = (value: string | undefined, fn: () => void) => {
   const previous = process.env.PII_ENCRYPTION_KEY
   if (value === undefined) delete process.env.PII_ENCRYPTION_KEY
   else process.env.PII_ENCRYPTION_KEY = value
-  // The key is cached per process once read; a fresh module reads it again.
   jest.resetModules()
   try {
     fn()

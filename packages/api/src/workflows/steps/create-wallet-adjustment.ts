@@ -7,21 +7,12 @@ import { walletBalance } from "../../api/store/wallet/route"
 export type CreateWalletAdjustmentStepInput = {
   customer_id: string
   customer_found: boolean
-  // Resolved through the customer ↔ wallet link; null when there is none.
   wallet_id: string | null
   amount: number
   reason: string
   created_by: string
 }
 
-// One mutation: append one signed `adjustment` (US-013 AC1). The reason goes in
-// `reference`, the column plan.md "Transaction types" gives it (adjustment:
-// "Admin, reason"). Nothing existing is touched (AC2).
-// No compensation, like createManualTopupStep: the ledger is append-only and
-// this is the workflow's last step, so no later failure can require an undo.
-// No wallet → 400: D-011 creates wallets only for a complete profile, never here.
-// Balance floor Rp0 (owner): current SUM + amount < 0 → 400, nothing written.
-// Safe read-then-write only under the workflow's per-wallet lock.
 export const createWalletAdjustmentStep = createStep(
   "create-wallet-adjustment",
   async (input: CreateWalletAdjustmentStepInput, { container }) => {

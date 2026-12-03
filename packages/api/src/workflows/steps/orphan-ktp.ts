@@ -9,10 +9,6 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
 type Query = Omit<RemoteQueryFunction, symbol>
 
-// US-093 (AC1, AC2): an orphan KTP file is deleted only once it is older than
-// this. The owner sets it through ORPHAN_KTP_RETENTION_DAYS; the default keeps
-// cleanup running when the var is missing or invalid. 30 days leaves a
-// registration that sits unsubmitted for a while its photo.
 export const ORPHAN_KTP_RETENTION_DAYS = 30
 
 export const orphanKtpRetentionMs = () => {
@@ -23,25 +19,12 @@ export const orphanKtpRetentionMs = () => {
 
 export const ORPHAN_KTP_BATCH_SIZE = 100
 
-// The local provider's private dir (medusa-config.ts). Enumerating files is
-// not something the File Module does: `listFiles` only accepts ids and reads
-// them back from the provider (verified in @medusajs/file's
-// file-module-service.js), so the directory is the only source. Only the local
-// provider keeps private files here.
-// ponytail: local-provider only. With an S3 provider, replace this with a
-// bucket lifecycle rule on the `ktp` prefix.
 const PRIVATE_DIR = path.join(process.cwd(), "private-uploads")
 
-// The upload route names a KTP `ktp.<ext>`; the provider prefixes the key with
-// `private-` and a timestamp. Anything else in the dir (claim videos, top-up
-// screenshots) must not match, and public farm photos live in `static/` under
-// keys with no `private-` prefix, so they are never listed.
 const KTP_KEY = /^private-\d+-ktp\.(jpg|jpeg|png|webp)$/
 
 const SELLER_PAGE = 500
 
-// Every seller's referenced KTP key, in one paged read per 500 sellers — never
-// one query per file.
 const referencedKeys = async (query: Query): Promise<Set<string>> => {
   const keys = new Set<string>()
   for (let skip = 0; ; skip += SELLER_PAGE) {
@@ -62,9 +45,6 @@ const referencedKeys = async (query: Query): Promise<Set<string>> => {
 
 export type OrphanKtpInput = { retention_ms: number; batch_size: number }
 
-// US-093 (AC1, AC3): the oldest KTP keys with no seller reference, at most
-// `batch_size` of them. Read only. The reference read runs after the age
-// filter, so a photo attached to a seller is dropped even if it is old.
 export const listOrphanKtpFilesStep = createStep(
   "list-orphan-ktp-files",
   async (input: OrphanKtpInput, { container }) => {
@@ -72,7 +52,6 @@ export const listOrphanKtpFilesStep = createStep(
     try {
       names = await fs.readdir(PRIVATE_DIR)
     } catch {
-      // No upload dir yet: nothing to clean.
       return new StepResponse([] as string[])
     }
 
@@ -94,14 +73,9 @@ export const listOrphanKtpFilesStep = createStep(
   }
 )
 
-// US-093 (AC2): delete one batch through the File Module (the provider owns
-// the path). No compensation: file bytes cannot be restored, same as the
-// claim video delete. Deleting a file the provider already lost is a no-op.
 export const deleteOrphanKtpFilesStep = createStep(
   "delete-orphan-ktp-files",
   async (keys: string[], { container }) => {
-    // Guard again at the boundary: only a private KTP key ever reaches the
-    // provider, never a public farm photo.
     const safe = keys.filter((key) => KTP_KEY.test(key))
     if (safe.length) {
       await container.resolve(Modules.FILE).deleteFiles(safe)

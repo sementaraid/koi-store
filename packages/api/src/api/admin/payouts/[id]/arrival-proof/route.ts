@@ -10,10 +10,6 @@ import {
 
 const VIDEO_EXTENSIONS = ["mp4", "webm", "mov"]
 
-// US-110 T-110.4 (AC4, D-018, D-002): streams the winner's "arrived healthy"
-// photo or video for the admin-koi payout row. The file is private and never
-// exposed as a URL; Medusa's /admin auth requires an admin token. 404 for an
-// unknown payout or no proof.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse

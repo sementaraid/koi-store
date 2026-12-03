@@ -1,8 +1,6 @@
 import { decryptPii, encryptPii, isPiiEncrypted } from "../../utils/pii-crypto"
 import { encryptColumns } from "../encrypt-pii"
 
-// US-092 T-092.6. The row-level transform the migration applies, exercised
-// without a database.
 
 const PHONE_COLUMNS = ["phone"] as const
 

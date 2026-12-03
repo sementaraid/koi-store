@@ -13,17 +13,12 @@ import {
 } from "./steps/farmer-rating"
 
 export type RateFarmerWorkflowInput = {
-  // From req.auth_context.actor_id, never the body.
   customer_id: string
   lot_id: string
   stars: number
   comment: string | null
 }
 
-// US-057 T-057.1 AC1 (mvp-Q48): the lot's winner rates the farmer once, from
-// `shipped` on. The guard runs under the `lot:<id>` lock and before the insert,
-// so a refused rating writes no row. Moving no money, this workflow touches no
-// wallet or ledger (D-058). Returns the saved rating row.
 export const rateFarmerWorkflow = createWorkflow(
   "rate-farmer",
   function (input: RateFarmerWorkflowInput) {

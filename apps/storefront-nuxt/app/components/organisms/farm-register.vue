@@ -19,9 +19,7 @@ const failure = ref('')
 const relogin = ref(false)
 const top = ref<HTMLElement | null>(null)
 
-// Uploads that already succeeded survive a failed attempt, so a retry does not upload again.
 const uploaded: { ktp: string | null; photos: string[] } = { ktp: null, photos: [] }
-// A failed sign-in or registration keeps the form; the password error sits on the last step.
 const serverErrors = reactive<FarmRegisterErrors>({})
 
 const errors = computed<FarmRegisterErrors>(() => {
@@ -93,7 +91,6 @@ const fail = (message: string, field?: keyof FarmRegisterErrors) => {
   else failure.value = message
 }
 
-// The route's input type lists only `purpose`; the file travels as multipart (same call as storefront-koi).
 const upload = (purpose: 'ktp' | 'farm', file: File) => {
   const payload = { purpose, file }
   return sdk.store.farmUploads.mutate(payload)
@@ -164,7 +161,6 @@ const submit = async () => {
       return
     }
 
-    // D-030: a fresh member token carries the new seller's actor id.
     try {
       const token = await signInMemberRaw(props.email, form.value.password)
       if (!tokenActorId(token)) throw new Error('member actor missing')

@@ -11,14 +11,10 @@ import {
 
 export type RejectClaimWorkflowInput = {
   claim_id: string
-  // The admin user's id (req.auth_context.actor_id), never the body.
   admin_id: string
   reason: string
 }
 
-// US-055 T-055.1b (AC2, D-038): `disputed → rejected`, the admin's final
-// decision. Same shape as approve-claim; `approved_at` stays null. No money,
-// no ledger.
 export const rejectClaimWorkflow = createWorkflow(
   "reject-claim",
   function (input: RejectClaimWorkflowInput) {

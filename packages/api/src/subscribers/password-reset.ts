@@ -3,19 +3,12 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 type PasswordResetEvent = { entity_id: string; token: string; actor_type: string }
 
-// storefront-koi: ROUTES.newPassword ("/atur-sandi"), which reads `?token=`
-// (app/(auth)/atur-sandi/page.tsx).
 export const resetUrl = (storefrontUrl: string, token: string) =>
   `${storefrontUrl.replace(/\/+$/, "")}/atur-sandi?token=${encodeURIComponent(token)}`
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-// US-002 Bug 1. Payload per docs.medusajs.com/resources/references/auth/events
-// (auth.password_reset: entity_id = the email for emailpass, token, actor_type).
-// Pattern: docs.medusajs.com/resources/commerce-modules/auth/reset-password.
-// Only customers get an email for now; admin (`user`) and farmer (`member`)
-// resets are logged and skipped until their flows exist.
 export default async function passwordResetHandler({
   event: { data },
   container,
@@ -37,9 +30,6 @@ export default async function passwordResetHandler({
 
   const url = resetUrl(storefrontUrl, data.token)
   try {
-    // Notification module directly, as Medusa's reset-password guide does: a
-    // sent email can't be compensated, so a workflow adds nothing here.
-    // idempotency_key = the token, so a redelivered event sends no second email.
     await container.resolve(Modules.NOTIFICATION).createNotifications({
       to: data.entity_id,
       channel: "email",
@@ -57,7 +47,6 @@ export default async function passwordResetHandler({
       },
     })
   } catch (e) {
-    // Never the token or URL in logs: whoever reads them could reset the password.
     logger.error(`password-reset: sending the reset email failed: ${e}`)
   }
 }

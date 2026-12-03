@@ -15,8 +15,6 @@ export type AuctionSettings = {
   auction_max_days: number
 }
 
-// US-015/US-030: the limits and the extend window in force right now. Read
-// only (no row is created); defaults apply until an admin saves settings.
 export const getAuctionSettingsStep = createStep(
   "get-auction-settings",
   async (_: void, { container }) => {
@@ -56,8 +54,6 @@ export type FeeCategoryFees = {
   join_fee: number
 }
 
-// The fee table row the farmer picked. Read through Query (cross-module read),
-// never a service call.
 export const getFeeCategoryFeesStep = createStep(
   "get-fee-category-fees",
   async (input: { fee_category_id: string }, { container }) => {
@@ -88,8 +84,6 @@ export const getFeeCategoryFeesStep = createStep(
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// Times cross steps as epoch milliseconds: step data is serialized between
-// steps, so a Date comes out as a string. The step builds the Date itself.
 export type ValidateNewAuctionStepInput = {
   settings: AuctionSettings
   start_ms: number
@@ -97,9 +91,6 @@ export type ValidateNewAuctionStepInput = {
   lot_count: number
 }
 
-// US-015 limits on the server, not only in the form (T-030.4): auction length
-// between auction_min_days and auction_max_days, up to max_lots_per_auction
-// lots, end after start. Read-only.
 export const validateNewAuctionStep = createStep(
   "validate-new-auction",
   async (input: ValidateNewAuctionStepInput) => {
@@ -129,7 +120,6 @@ export const validateNewAuctionStep = createStep(
   }
 )
 
-// Same limits when an auction is edited while draft (AC1, AC8). Read-only.
 export const validateAuctionUpdateStep = createStep(
   "validate-auction-update",
   async (input: {
@@ -169,7 +159,6 @@ export type CreateAuctionStepInput = {
   extend_window_minutes: number
 }
 
-// Single mutation: the auction row, always as `draft` (AC8, D-031).
 export const createAuctionStep = createStep(
   "create-auction",
   async (input: CreateAuctionStepInput, { container }) => {
@@ -199,7 +188,6 @@ export type CreateLotsStepInput = {
     ob: number
     kb: number
     end_ms: number
-    // US-105 (D-081): the koi's fields, null when the farmer left them empty.
     variety: string
     size_cm: number
     age: string | null
@@ -212,8 +200,6 @@ export type CreateLotsStepInput = {
   }[]
 }
 
-// Single mutation: the lot rows. `current_price` starts at OB and the lot is
-// `open` (plan.md "Pricing per lot", "Design rules").
 export const createLotsStep = createStep(
   "create-lots",
   async (input: CreateLotsStepInput, { container }) => {
@@ -226,7 +212,6 @@ export const createLotsStep = createStep(
         current_price: lot.ob,
         end_time: new Date(lot.end_ms),
         status: "open" as const,
-        // US-105 (D-081).
         variety: lot.variety,
         size_cm: lot.size_cm,
         age: lot.age,
@@ -261,8 +246,6 @@ export type SalesAuction = {
   delivery_method: AuctionDTO["delivery_method"]
 }
 
-// Read-only guard for the draft-edit workflow: the auction exists, belongs to
-// the acting seller and is still editable (D-031).
 export const getDraftAuctionStep = createStep(
   "get-draft-auction",
   async (input: { auction_id: string; seller_id: string }, { container }) => {
@@ -283,8 +266,6 @@ export const getDraftAuctionStep = createStep(
       filters: { id: input.auction_id },
     })
 
-    // Not-found is reported for another seller's auction too, so ids can't be
-    // probed.
     if (!auction || auction.seller_id !== input.seller_id) {
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
@@ -316,10 +297,6 @@ export type CancellableAuction = {
   previous_status: AuctionDTO["status"]
 }
 
-// D-022/D-031: the farmer may cancel only while `draft`, `pending_approval` or
-// `scheduled`. Run under the per-auction lock, so the status can't move between
-// this read and the write. Another seller's auction is 404, like the draft
-// guard, so ids can't be probed.
 export const getCancellableAuctionStep = createStep(
   "get-cancellable-auction",
   async (input: { auction_id: string; seller_id: string }, { container }) => {
@@ -349,8 +326,6 @@ export const getCancellableAuctionStep = createStep(
       auction.status !== "pending_approval" &&
       auction.status !== "scheduled"
     ) {
-      // 409: Medusa's handler replaces the message, so the Koi apps key on the
-      // status; the code is kept for internal callers.
       throw new MedusaError(
         MedusaError.Types.CONFLICT,
         "Lelang ini sudah berjalan, jadi tidak bisa dibatalkan sendiri. Hubungi admin.",
@@ -371,10 +346,6 @@ export type LiveLinkAuction = {
   live_stream_url: string | null
 }
 
-// Read-only guard for the live-link write (US-046, D-061): the auction exists,
-// belongs to the acting seller (when a seller is acting) and is not `closed` or
-// `cancelled`. Another seller's auction is 404, like the draft guard, so ids
-// can't be probed.
 export const getAuctionForLiveLinkStep = createStep(
   "get-auction-for-live-link",
   async (input: { auction_id: string; seller_id?: string }, { container }) => {
@@ -394,8 +365,6 @@ export const getAuctionForLiveLinkStep = createStep(
       )
     }
     if (auction.status === "closed" || auction.status === "cancelled") {
-      // D-061: the link is writable in any other status. 409 so the Koi apps
-      // key on the status (Medusa replaces the message).
       throw new MedusaError(
         MedusaError.Types.CONFLICT,
         "Tautan siaran tidak bisa diubah setelah lelang selesai atau dibatalkan.",
@@ -418,11 +387,6 @@ export type PendingAuction = {
   payer_customer_id: string | null
 }
 
-// Read-only guard for approve and reject (US-032, D-031): only a
-// `pending_approval` auction is in the admin queue. Run under the workflow's
-// per-auction lock so two decisions can't both pass. `refuse_started` (approve
-// only, mvp-Q31 option b): a start_at at or before the server's now is refused
-// with `start_passed`; reject stays allowed so the farmer can resubmit.
 export const getPendingAuctionStep = createStep(
   "get-pending-auction",
   async (
@@ -494,9 +458,6 @@ export type AuctionFields = Partial<
   >
 >
 
-// Single mutation: the submit/approve/reject transition and the fields that go
-// with it (US-031, US-032). Callers check the current status first under the
-// per-auction lock. Compensation restores exactly the fields this step changed.
 export const setAuctionFieldsStep = createStep(
   "set-auction-fields",
   async (input: { id: string; update: AuctionFields }, { container }) => {
@@ -526,11 +487,6 @@ export const setAuctionFieldsStep = createStep(
   }
 )
 
-// Single mutation: soft-delete one lot of a draft (D-032: the lot count may
-// change after a rejection). The lot must belong to the auction, and the last
-// lot can't go (an auction has at least one, US-030). Compensation restores it.
-// ponytail: the lot's draft Mercur product stays (unpublished, unreferenced);
-// delete it through Mercur's product-edit flow if orphans ever matter.
 export const removeDraftLotStep = createStep(
   "remove-draft-lot",
   async (input: { auction_id: string; lot_id: string }, { container }) => {
@@ -574,9 +530,6 @@ export type UpdateDraftAuctionStepInput = {
   update: UpdateDraftAuctionFields
 }
 
-// Single mutation: the editable auction fields. Compensation restores exactly
-// the fields this step changed. Fees and the extend window are snapshots taken
-// at creation (AC6, AC7); they are not touched here.
 export const updateDraftAuctionStep = createStep(
   "update-draft-auction",
   async (input: UpdateDraftAuctionStepInput, { container }) => {
@@ -591,8 +544,6 @@ export const updateDraftAuctionStep = createStep(
       { id: input.id, ...update },
     ])
 
-    // Compensation restores exactly the fields this step changed, in the same
-    // shape this step took them.
     const restore: UpdateDraftAuctionFields = {}
     if (update.fee_category_id !== undefined) {
       restore.fee_category_id = previous.fee_category_id
@@ -628,9 +579,6 @@ export const updateDraftAuctionStep = createStep(
   }
 )
 
-// T-030.8: single mutation, every lot of the auction gets the auction's new
-// end_at as its end_time (a lot closes on its own end_time, US-050).
-// Compensation restores each lot's previous end_time.
 export const setLotsEndTimeStep = createStep(
   "set-lots-end-time",
   async (input: { auction_id: string; end_ms: number }, { container }) => {

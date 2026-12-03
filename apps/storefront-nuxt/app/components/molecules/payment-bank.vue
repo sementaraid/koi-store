@@ -5,7 +5,6 @@ const props = defineProps<{
   bank: PlatformBank | null
   note?: string
   title?: string
-  /** Exact transfer amount in whole rupiah; adds a "Nominal transfer" row with a copy button. */
   amount?: number | null
 }>()
 

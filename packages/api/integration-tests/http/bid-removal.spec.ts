@@ -25,10 +25,6 @@ import {
 
 jest.setTimeout(120 * 1000)
 
-// US-072 T-072.1a (AC1–AC4, D-024, D-036, D-055, D-058): the admin removes a
-// bid with a written reason. The row is kept, the price is recomputed from the
-// remaining bids (or OB), the winner skips removed bids, end_time never moves,
-// and no money moves.
 
 const DAY = 24 * 60 * 60 * 1000
 const OB = 100_000
@@ -69,7 +65,6 @@ const jwt = (
   )
 }
 
-// The real mark → recompute pair, then a failure, so their compensation runs.
 const failAfterRemoveStep = createStep("qa-fail-after-remove", async () => {
   throw new Error("qa: simulated failure after the price recompute")
 })
@@ -176,7 +171,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // Inserted in order; created_at is the server's insert time.
     const seedBids = async (
       lotId: string,
       entries: { customer_id: string; amount: number }[]
@@ -192,7 +186,6 @@ medusaIntegrationTestRunner({
       return rows
     }
 
-    // A live auction, an open lot, three customers and bids 100/150/200.
     const ready = async () => {
       const [first, second, third] = await Promise.all([
         customer(),
@@ -206,7 +199,6 @@ medusaIntegrationTestRunner({
         { customer_id: second, amount: 150_000 },
         { customer_id: third, amount: 200_000 },
       ])
-      // The lot's current price follows the top bid, as place-bid leaves it.
       await auctions().updateLots([{ id: seeded.id, current_price: 200_000 }])
       return { event, lot: seeded, bids, first, second, third }
     }
@@ -280,7 +272,6 @@ medusaIntegrationTestRunner({
       expect(Number.isNaN(Date.parse(res.data.bid?.removed_at as string))).toBe(false)
       expect(res.data.lot).toMatchObject({ id: seeded.id, current_price: 150_000 })
 
-      // The row is kept: amount and customer untouched, three columns set.
       const stored = await bidById(bids[2].id)
       expect(stored).toMatchObject({
         customer_id: third,
@@ -290,7 +281,6 @@ medusaIntegrationTestRunner({
       })
       expect(stored.removed_at).toBeTruthy()
       expect(await currentPrice(seeded.id)).toEqual(150_000)
-      // AC4: end_time never written.
       expect(await endTime(seeded.id)).toEqual(before)
     })
 
@@ -305,7 +295,6 @@ medusaIntegrationTestRunner({
 
     it("keeps the extend a removed bid caused; the end time never shortens (AC4, D-024)", async () => {
       const bidder = await customer()
-      // Inside the auction's 5-minute extend window, so the bid pushes end_time.
       const event = await auction()
       const seeded = await lot(event.id, { endsIn: 60_000 })
       await auctions().createAuctionParticipants([
@@ -324,7 +313,6 @@ medusaIntegrationTestRunner({
 
       expect((await remove(result.bid.id)).status).toEqual(200)
       expect(await currentPrice(seeded.id)).toEqual(OB)
-      // AC4: the extend stays — removal never moves the end time back.
       expect(await endTime(seeded.id)).toEqual(extended)
     })
 
@@ -336,13 +324,10 @@ medusaIntegrationTestRunner({
       }
       expect(await currentPrice(seeded.id)).toEqual(OB)
 
-      // The minimum resets: OB is accepted, one rupiah below is refused.
       const bidder = await customer()
       await auctions().createAuctionParticipants([
         { auction_id: event.id, customer_id: bidder },
       ])
-      // The workflow rethrows a serialized error, not an HTTP response, so read
-      // its `code` directly (same shape the store route re-emits).
       const refused = await placeBidWorkflow(getContainer())
         .run({ input: { lot_id: seeded.id, customer_id: bidder, amount: OB - 1 } })
         .then(
@@ -364,7 +349,6 @@ medusaIntegrationTestRunner({
         customer(),
       ])
       const event = await auction()
-      // Due already, but still `open`: the close job has not run.
       const seeded = await lot(event.id, { endsIn: -60_000, current_price: 200_000 })
       const rows = await seedBids(seeded.id, [
         { customer_id: first, amount: 100_000 },
@@ -436,7 +420,6 @@ medusaIntegrationTestRunner({
       expect((await remove(bids[2].id)).status).toEqual(200)
       const again = await failure(remove(bids[2].id))
       expect(again.status).toEqual(409)
-      // The second call wrote nothing new.
       expect((await bidById(bids[2].id)).removed_reason).toEqual("Bid tidak sah.")
     })
 
@@ -509,7 +492,6 @@ medusaIntegrationTestRunner({
 
       const res = await api.get("/admin/live-auctions", { headers: admin })
       expect(res.status).toEqual(200)
-      // Other suites in the same Jest process may leave live auctions behind.
       const rows = res.data.auctions as {
         id: string
         status: string
@@ -571,7 +553,6 @@ medusaIntegrationTestRunner({
       expect(normal.removed_at).toBeNull()
       expect(normal.removed_reason).toBeNull()
 
-      // No contact field of any kind rides along.
       expect(JSON.stringify(res.data)).not.toMatch(
         /@|628|phone|email|nik|address|iban/
       )
@@ -619,7 +600,6 @@ medusaIntegrationTestRunner({
       expect(normal.removed_by).toBeNull()
       expect(normal.removed_by_name).toBeNull()
 
-      // The public payload carries neither key.
       const one = await api.get(`/store/lots/${seeded.id}`, {
         headers: storeHeaders,
       })
@@ -657,7 +637,6 @@ medusaIntegrationTestRunner({
         )
       ).toBe(true)
 
-      // Only bid removed → count 0, no history.
       const second = await lot(event.id)
       const [only] = await seedBids(second.id, [
         { customer_id: first, amount: 100_000 },

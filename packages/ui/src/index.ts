@@ -1,7 +1,3 @@
-/* The shared kit: the primitives both frontends draw with, so the storefront
-   and the back office stay one design system instead of two that drift.
-   Exported from source — Next transpiles it (`transpilePackages`), so there is
-   no build step and no dist to keep in sync. */
 
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './primitives/accordion';
 export { Alert, alertVariants, type AlertProps } from './primitives/alert';

@@ -4,16 +4,9 @@ import { fail, run } from "../cli"
 import { runningPostgres } from "../production"
 import { stopApps, up } from "../staging"
 
-/** Staging's Postgres (compose.staging.yaml, project koi-staging, service `postgres`). */
 const STAGING_POSTGRES = "koi-staging-postgres-1"
-/** Holds the dump inside the staging container until the restore finishes. */
 const DUMP_FILE = "/tmp/koi-db-copy.sql"
 
-/**
- * Connects as the container's own POSTGRES_USER/POSTGRES_DB over the local
- * socket, so no credentials leave the container (plan R10, R12). The socket
- * is not TLS; PGSSLMODE=disable spells out what R18 asks for the URL path.
- */
 function inContainer(container: string, command: string[], stdin = false): string[] {
   return ["docker", "exec", ...(stdin ? ["-i"] : []), "-e", "PGSSLMODE=disable", container, ...command]
 }
@@ -44,7 +37,6 @@ async function containerRunning(container: string): Promise<boolean> {
   return out.trim() === "true"
 }
 
-/** Production's running Postgres (read-only: only pg_dump touches it), then staging's. */
 async function requirePostgresRunning(): Promise<string> {
   const { container } = await runningPostgres()
   if (!(await containerRunning(STAGING_POSTGRES))) {
@@ -53,7 +45,6 @@ async function requirePostgresRunning(): Promise<string> {
   return container
 }
 
-/** Dumps production into the staging container, then restores. Staging is only written once the dump succeeded. */
 async function dumpAndRestore(prodPostgres: string): Promise<string | undefined> {
   p.log.step(`Dumping production (${prodPostgres}) into ${STAGING_POSTGRES}`)
   const dump = Bun.spawn(inContainer(prodPostgres, PG_DUMP), { stdout: "pipe", stderr: "inherit" })
@@ -83,12 +74,6 @@ async function removeDump(): Promise<void> {
   if (code !== 0) p.log.warn(`Could not remove ${DUMP_FILE} inside ${STAGING_POSTGRES}.`)
 }
 
-/**
- * US-118: production's `koi-store` database into staging's, container to
- * container because production publishes no Postgres port (plan R13). PII is
- * copied as-is: it stays encrypted under the production key (plan R12,
- * env-tooling-Q8).
- */
 export const dbCopy: Handler = async ({ env, values }) => {
   if (env !== "staging") fail(`db:copy only runs on staging (plan R6); it copies production into staging.`)
 

@@ -1,10 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 import { STRIKE_REASON_TYPES } from "../../../modules/moderation/models/strike"
 
-// US-059 T-059.1a (AC1, D-041, D-055). Medusa's zod validator rewrites the
-// `invalid_type` / `invalid_value` issues into English, so the written reason
-// and the reason type are narrowed by `refine` (issue code `custom`), whose
-// Indonesian message survives `validateAndTransformBody`.
 const reason = (requiredMessage: string) =>
   z
     .unknown()
@@ -40,7 +36,6 @@ export const AdminRemoveStrike = z
 
 export type AdminRemoveStrikeType = z.infer<typeof AdminRemoveStrike>
 
-// US-059 T-059.1a: the strike history before a second strike. Newest first.
 export const AdminGetStrikesParams = z.object({
   customer_id: z.string(),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),

@@ -14,11 +14,6 @@ import "../../../../../types/seller-context"
 
 export type VendorMarkShippedResponse = { lot: SoldLot }
 
-// US-052 T-052.1 (AC1, AC2, AC4, D-052, D-054): `paid → shipped` only.
-// Identity from `req.seller_context` (D-003). 404 another seller's lot or an
-// unknown one; 400 `tracking_number_required` for a courier lot; 403
-// `seller_terminated`; 409 wrong status (Medusa rewrites a 409 body's code, so
-// Koi apps key on the status).
 export const POST = async (
   req: AuthenticatedMedusaRequest<VendorMarkLotShippedType>,
   res: MedusaResponse<VendorMarkShippedResponse>

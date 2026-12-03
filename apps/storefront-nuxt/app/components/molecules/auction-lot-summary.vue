@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@sementaraid/vue/button'
 
-// Collapsed lot card: "Lot 2 · title, OB Rp 4 jt · 4 foto, Lengkap / Belum lengkap, Ubah".
 const props = defineProps<{
   lot: LotDraft
   index: number

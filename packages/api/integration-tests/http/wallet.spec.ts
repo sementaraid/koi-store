@@ -203,13 +203,11 @@ medusaIntegrationTestRunner({
             .then(() => 200)
             .catch((e: { response: { status: number } }) => e.response.status)
 
-        // Accepted.
         expect(await statusOf("")).toEqual(200) // defaults 20/0
         expect(await statusOf("limit=1")).toEqual(200)
         expect(await statusOf("limit=100")).toEqual(200)
         expect(await statusOf("offset=0")).toEqual(200)
 
-        // Rejected.
         expect(await statusOf("limit=0")).toEqual(400)
         expect(await statusOf("limit=101")).toEqual(400)
         expect(await statusOf("limit=abc")).toEqual(400)
@@ -218,7 +216,6 @@ medusaIntegrationTestRunner({
 
       it("ignores a client-supplied order and always returns newest first", async () => {
         const container = getContainer()
-        // Distinct created_at so the order is observable.
         const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
         for (const [id, offset] of [
           ["wtx_old", "1 hour"],
@@ -298,15 +295,11 @@ medusaIntegrationTestRunner({
         }[]
         const byType = Object.fromEntries(rows.map((t) => [t.type, t]))
 
-        // The stored reference is still the auction id.
         expect(byType.join_fee.reference).toEqual(auction.id)
-        // The history gets the lot title instead of the id.
         expect(byType.join_fee.description).toEqual("Kohaku 48 cm")
         expect(byType.refund.description).toEqual("Kohaku 48 cm")
-        // Already-text references are shown as they are.
         expect(byType.manual_topup.description).toEqual("BCA-123")
         expect(byType.adjustment.description).toEqual("Koreksi admin")
-        // An unresolved auction id is dropped, never shown raw.
         expect(byType.listing_fee.description).toBeNull()
       })
 

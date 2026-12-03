@@ -4,9 +4,6 @@ import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion"
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 
-/* koi accordion: flat rows split by 1 px dividers, no shadow, no card. The
-   trigger is a real button (Enter and Space toggle, arrows move between rows,
-   `aria-expanded` is set by Base UI), 48 px high, with a visible focus ring. */
 
 function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
   return (

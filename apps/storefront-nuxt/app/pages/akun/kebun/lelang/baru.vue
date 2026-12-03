@@ -45,7 +45,6 @@ const farmLoading = computed(() => farm.status.value === 'idle' || farm.status.v
 watch(
   [() => farm.status.value, approved],
   ([state, ok]) => {
-    // The sign-in redirect above already ran; don't overwrite it with the farm redirect.
     if (token.value && state === 'success' && !ok) navigateTo(ROUTES.farm, { replace: true })
   },
   { immediate: true },
@@ -60,8 +59,6 @@ const fields = reactive<AuctionFields>({
   end_at: '',
   delivery_method: '',
 })
-// `emptyLot` numbers keys from a module counter, which differs between the SSR and
-// client module instances. A stable key on the first lot keeps hydration in step.
 const initialLot = emptyLot()
 initialLot.key = 'lot-new-1'
 const lots = ref<LotDraft[]>([initialLot])

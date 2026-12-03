@@ -9,11 +9,6 @@ import { createSellerAccountWorkflow } from "@mercurjs/core/workflows"
 
 jest.setTimeout(120 * 1000)
 
-// US-021 AC3 edge (T-021.6): a rejected member resubmits with the member token
-// minted *before* the first registration (empty actor_id, the token the
-// storefront uses for POST /vendor/sellers). The workflow's guard resolves the
-// member by the token's own email so AC3's finality holds for that token too:
-// 400 with the Indonesian message, and no second farm written.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -21,7 +16,6 @@ medusaIntegrationTestRunner({
     let admin: Record<string, string>
 
     beforeAll(async () => {
-      // migrationOnly mode skips the Custom Fields loader (see admin-farms.spec.ts).
       const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`
         CREATE TABLE IF NOT EXISTS "seller_custom_fields" (
@@ -77,8 +71,6 @@ medusaIntegrationTestRunner({
       ])
       await auth.updateAuthIdentities({ id: authIdentity!.id, app_metadata: { customer_id: customer.id } })
 
-      // T0: the token the storefront takes before POST /vendor/sellers; it has
-      // no actor_id, so the workflow's rejection guard is skipped.
       const stale = (await api.post("/auth/member/emailpass", { email, password })).data
         .token as string
       const first = await api.post("/vendor/sellers", farmBody(email, email), {
@@ -99,8 +91,6 @@ medusaIntegrationTestRunner({
         })
       ).rejects.toMatchObject({
         response: {
-          // T-021.6: the guard's refusal, not Medusa's duplicate-metadata 500
-          // (NOT_ALLOWED maps to 400), in Indonesian (D-055).
           status: 400,
           data: {
             message:

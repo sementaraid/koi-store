@@ -21,11 +21,6 @@ type LotRow = {
   paid_confirmed_by: string
 }
 
-// US-108 T-108.1 (AC3, D-002, D-068, D-072): the admin confirms the winner's
-// transfer to the company account; `won → paid` with the paid date and the
-// admin's id. No body. Admin auth is Medusa's /admin default; identity from
-// req.auth_context. 404 unknown lot; 409 any status but `won` (also a second
-// confirm).
 export const POST = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<AdminConfirmLotPaymentResponse>
@@ -34,7 +29,6 @@ export const POST = async (
     input: { lot_id: req.params.id, admin_id: req.auth_context.actor_id },
   })
 
-  // Re-read so the envelope carries the stored values.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [lot],

@@ -1,10 +1,5 @@
 import { z } from "@medusajs/framework/zod"
 
-// US-057 T-057.1 AC1, mvp-Q48. Medusa's zod validator rewrites `invalid_type`
-// issues into English, so the fields are narrowed by `refine` (issue code
-// `custom`), whose Indonesian message survives `validateAndTransformBody`
-// (same shape as admin/strikes/validators.ts). Whole stars 1–5, comment
-// optional and at most 300 characters.
 export const StoreRateLot = z
   .object({
     stars: z
@@ -30,7 +25,6 @@ export const StoreRateLot = z
         (value) => typeof value !== "string" || value.trim().length <= 300,
         { message: "Komentar maksimal 300 karakter." }
       )
-      // Whitespace-only is no comment.
       .transform((value) =>
         typeof value === "string" && value.trim().length ? value.trim() : null
       ),

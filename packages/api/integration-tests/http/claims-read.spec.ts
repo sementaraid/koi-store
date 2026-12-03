@@ -19,11 +19,6 @@ import { uploadFarmFileWorkflow } from "../../src/workflows/upload-farm-file"
 
 jest.setTimeout(120 * 1000)
 
-// US-054 T-054.1b (AC1 window read, AC3, D-018, D-042, D-045, D-052, D-054):
-// the winner's won-lot row carries `claim` and `claim_window_ends_at`; the
-// farmer and admin claim queues carry masked names only and `has_video`, never
-// a key, URL, customer id or phone; the video bytes come only from the
-// authenticated routes.
 
 const HOUR = 60 * 60 * 1000
 const VIDEO = Buffer.from("fake-mp4-bytes-for-the-unboxing-claim")
@@ -68,7 +63,6 @@ medusaIntegrationTestRunner({
     const moderation = () =>
       getContainer().resolve<ModerationModuleService>(MODERATION_MODULE)
 
-    // A farmer as US-020 leaves one (customer + member + seller).
     const registerFarm = async () => {
       const container = getContainer()
       const email = `claims-read-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -95,14 +89,12 @@ medusaIntegrationTestRunner({
           },
         },
       })
-      // A phone a leak would expose (D-052); the workflow input has no field.
       await container
         .resolve(ContainerRegistrationKeys.PG_CONNECTION)
         .raw(`UPDATE seller SET phone = ? WHERE id = ?`, [SELLER_PHONE, seller.id])
       const signIn = await api.post("/auth/member/emailpass", { email, password })
       return {
         seller,
-        // The farm's own account (D-003), for the T-059.2 strike test.
         customerId: customer.id,
         vendor: {
           authorization: `Bearer ${signIn.data.token}`,
@@ -111,7 +103,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A winner with a phone set, so a leak would show (D-052).
     const winner = async () => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -131,8 +122,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // T-054.1 readiness: the paid/delivered routes are parked, so lots are
-    // seeded through the module service.
     const lot = async (options: {
       sellerId: string
       winnerId: string
@@ -173,7 +162,6 @@ medusaIntegrationTestRunner({
       return row.id
     }
 
-    // One private video + one claim row, as T-054.1a's POST leaves them.
     const claim = async (options: {
       lotId: string
       customerId: string
@@ -231,7 +219,6 @@ medusaIntegrationTestRunner({
 
         const list = await api.get("/store/won-lots", { headers: buyer.headers })
         expect(list.status).toEqual(200)
-        // Same two fields on the list and the detail (shared mapper).
         for (const row of [
           list.data.lots[0],
           (await api.get(`/store/won-lots/${lotId}`, { headers: buyer.headers }))
@@ -334,9 +321,7 @@ medusaIntegrationTestRunner({
               opened_at: new Date(own.created_at).toISOString(),
               has_video: true,
               winner: { name: "Siti Rahmawati" },
-              // product_id has no matching product row in this seed.
               product: { title: null, thumbnail: null },
-              // US-056: unset while open.
               resolved_at: null,
               confirmed_at: null,
             },
@@ -347,7 +332,6 @@ medusaIntegrationTestRunner({
         })
         expect(JSON.stringify(res.data)).not.toContain(otherLot)
 
-        // D-018/D-045/D-052: no key, URL, customer id or phone.
         const json = JSON.stringify(res.data)
         for (const forbidden of [
           "private-",
@@ -379,7 +363,6 @@ medusaIntegrationTestRunner({
           status: "disputed",
         })
 
-        // No status filter: every status; `?status=` narrows it.
         const all = await api.get("/vendor/claims", { headers: farm.vendor })
         expect(all.data.count).toEqual(1)
         const open = await api.get("/vendor/claims?status=open", {
@@ -480,17 +463,14 @@ medusaIntegrationTestRunner({
           seller: {
             id: farm.seller.id,
             name: farm.seller.name,
-            // US-059 T-059.2: the farm's member account (D-003).
             customer_id: expect.any(String),
           },
           product: { title: null, thumbnail: null },
           decision_reason: null,
           decided_at: null,
-          // US-056: unset while open.
           approved_at: null,
           resolved_at: null,
           confirmed_at: null,
-          // US-059 T-059.1a: derived, 0/false with no strike.
           active_strikes: 0,
           banned: false,
         })
@@ -503,8 +483,6 @@ medusaIntegrationTestRunner({
           disputed.id,
         ])
 
-        // Masked PII only (D-042/D-052). `seller.customer_id` is the farm's own
-        // account id (T-059.2), never the winner's.
         const json = JSON.stringify(res.data)
         for (const forbidden of [
           "private-",
@@ -519,8 +497,6 @@ medusaIntegrationTestRunner({
         }
       })
 
-      // US-059 T-059.2: the row's own ids let the admin strike the exact farm,
-      // not a guessed name.
       it("carries seller.id and seller.customer_id, and the refused-claim strike lands", async () => {
         const farm = await registerFarm()
         const buyer = await winner()

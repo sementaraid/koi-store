@@ -7,7 +7,6 @@ import {
   UpdateFeeCategoryStepInput,
 } from "./steps/fee-categories"
 
-// US-014 T-014.1: admin CRUD on the fee table. One mutation per workflow.
 
 export const createFeeCategoriesWorkflow = createWorkflow(
   "create-fee-categories",

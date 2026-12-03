@@ -11,15 +11,11 @@ import {
 
 export type RefundLotPayoutInput = {
   payout_id: string
-  // From req.auth_context (admin user), never the body.
   admin_id: string
   transfer_reference: string
   note: string | null
 }
 
-// US-110 T-110.7 (AC6, D-075): the manual refund from the company account,
-// recorded on the lot's payout (not a wallet row, not an edit of a paid
-// payout). The payout becomes `cancelled` and can never be paid.
 export const refundLotPayoutWorkflow = createWorkflow(
   "refund-lot-payout",
   function (input: RefundLotPayoutInput) {

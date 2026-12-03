@@ -4,8 +4,6 @@ import { ChevronDownIcon } from "lucide-react"
 
 type NativeSelectProps = Omit<ComponentProps<"select">, "size"> & {
   size?: "sm" | "default"
-  /* `filled` is the redesign's filter field (design `.sel`): 44 px, no edge, a
-     grey fill, 12 px radius, 16 px text. `outline` stays the form field. */
   variant?: "outline" | "filled"
 }
 

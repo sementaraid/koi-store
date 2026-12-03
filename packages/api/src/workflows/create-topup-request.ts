@@ -16,13 +16,10 @@ export type CreateTopupRequestWorkflowInput = {
   screenshot: {
     filename: string
     mimeType: string
-    // base64, as the File Module providers expect.
     content: string
   }
 }
 
-// US-011 AC2: upload the transfer screenshot, then record a pending request.
-// If the insert fails, uploadFilesStep's compensation deletes the file.
 export const createTopupRequestWorkflow = createWorkflow(
   "create-topup-request",
   function (input: CreateTopupRequestWorkflowInput) {
@@ -32,7 +29,6 @@ export const createTopupRequestWorkflow = createWorkflow(
       filters: { id: input.customer_id },
     })
 
-    // Checked before the upload so a refused request writes no file.
     const walletId = transform({ customers }, ({ customers }) => {
       const id: string | undefined = customers[0]?.wallet?.id
       if (!id) {
@@ -44,9 +40,6 @@ export const createTopupRequestWorkflow = createWorkflow(
       return id
     })
 
-    // Takes walletId so the check above resolves (and throws) before upload.
-    // Private: a transfer screenshot is personal financial data. Only the
-    // admin screenshot route streams it.
     const files = uploadFilesStep(
       transform({ input, walletId }, ({ input }) => ({
         files: [{ ...input.screenshot, access: "private" as const }],
@@ -57,7 +50,6 @@ export const createTopupRequestWorkflow = createWorkflow(
       transform({ input, walletId, files }, ({ input, walletId, files }) => ({
         wallet_id: walletId,
         amount: input.amount,
-        // FileDTO.id is the provider key (e.g. "private-…-bukti-transfer.png").
         screenshot_file_key: files[0].id,
       }))
     )

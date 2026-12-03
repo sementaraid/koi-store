@@ -11,21 +11,9 @@ import {
 
 export type JoinLotWorkflowInput = {
   lot_id: string
-  // From req.auth_context.actor_id, never the body.
   customer_id: string
 }
 
-// US-111 T-111.1 (AC1, AC5, D-070, D-080): the balance check, the (customer,
-// lot) participant and the `join_fee` (−) entry, all or nothing. The
-// per-auction lock (the key cancel-auction, cancel-live-auction, start and
-// close use) is taken first, so a join cannot land between an auction cancel's
-// refund read and its insert: either the join finishes first and is refunded,
-// or it waits and the guard refuses it. The per-lot lock, taken after the
-// auction lock, serialises with place-bid, close-lot and cancel-lot; the per
-// (lot, customer) lock stops two joins of the same pair; the per-wallet lock
-// (same key as approval and adjustments) stops a concurrent debit between the
-// check and the charge. The charge is the last mutation, so a failure there
-// compensates the participant.
 export const joinLotWorkflow = createWorkflow(
   "join-lot",
   function (input: JoinLotWorkflowInput) {
@@ -51,8 +39,6 @@ export const joinLotWorkflow = createWorkflow(
       name: "join-lot-lock",
     })
 
-    // US-059 AC2 (D-047): a banned customer cannot join. Inside the locks,
-    // before any other guard.
     assertNotBannedStep({
       customer_id: input.customer_id,
       code: "banned_customer",

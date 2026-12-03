@@ -52,51 +52,21 @@ import type WalletModuleService from "../modules/wallet/service";
 import { createCustomerWalletWorkflow } from "../workflows/create-customer-wallet";
 import { encryptPii } from "../utils/pii-crypto";
 
-/*
- * Koi marketplace seed — the catalog the `storefront-koi` app renders.
- *
- * This is the project's seeder (`bun run seed`). `seed.ts` is kept as a
- * reference only (the upstream footwear demo); it is not wired to a script.
- *
- * Shape of the data:
- * - 30 approved sellers: 20 breeders (`metadata.kind = "farm"`) and 10 supply
- *   shops (`metadata.kind = "shop"`). The storefront's product adapter reads
- *   that key to tell a farm from a reseller.
- * - Koi listings under `/katalog`, pond supplies under `/toko`.
- * - Every seller carries at least one offer, so no seller page renders empty.
- * - Auctions (`/lelang`) are deliberately NOT seeded — bidding is out of scope.
- *
- * Farm names, fish titles and prices are fictional. Koi photos are real,
- * freely-licensed Wikimedia Commons files pinned to a specific path so a
- * re-seed references the same image. Varieties and supplies that have no
- * verified Commons file use a seeded placeholder rather than a guessed URL
- * that would 404.
- */
 
 const COMMONS = "https://upload.wikimedia.org/wikipedia/commons";
 
-/** A seeded placeholder, for items with no verified Commons photo. */
 const placeholder = (seed: string) =>
   `https://picsum.photos/seed/${toHandle(seed)}/1200/900`;
 
 const COUNTRY = "id";
 const CURRENCY = "idr";
-/** Shared by every seeded seller and customer. Dev data only. */
 const SEED_PASSWORD = "supersecret";
-/** Every seeded login lives on this domain, so test accounts are greppable. */
 const EMAIL_DOMAIN = "koi.dev";
-/** US-072 T-072.5 shows the removing admin by name in the bid panel. */
 const ADMIN_NAME = { first: "Admin", last: "Koi" };
 
-// ---------------------------------------------------------------------------
-// Attribute vocabularies
-// ---------------------------------------------------------------------------
 
-/** Body length in cm — the variant axis koi are actually priced on. */
 const KOI_SIZES = ["25", "30", "35", "40", "45", "50", "55", "60", "65", "70"];
-/** Net weight — the variant axis for feed and medication. */
 const SUPPLY_WEIGHTS = ["250 g", "500 g", "1 kg", "5 kg", "10 kg"];
-/** Size grade — the variant axis for hardware, which is not sold by weight. */
 const SUPPLY_GRADES = ["S", "M", "L", "Standar"];
 
 const KOI_AGES = [
@@ -135,24 +105,11 @@ const KOI_CERTIFICATES = [
 const FEED_TYPES = ["Growth", "Color", "Staple", "Wheatgerm", "Spirulina"];
 const PELLET_SIZES = ["2 mm", "3 mm", "5 mm", "7 mm"];
 
-/** `SupplyItem.axis` → the attribute handle it is seeded under, and the
-    product-option name a variant on that axis takes. */
 const SUPPLY_AXES = {
   berat: { handle: "berat", option: "Berat", values: SUPPLY_WEIGHTS },
   grade: { handle: "varian", option: "Varian", values: SUPPLY_GRADES },
 } as const;
 
-/*
- * The global attributes every seeded product attaches to.
- *
- * Only one attribute per product may be a variant axis (`axis: true`), because
- * a variant's `options` must name exactly the axes its product attached: koi
- * are priced by body length, feed and medication by net weight, hardware by
- * size grade. Everything else is a filter, not a price point.
- *
- * Module scope, not inside the seeder, so `assertSeedData` can check that every
- * handle a product attaches actually exists here.
- */
 const ATTRIBUTE_DEFS: {
   name: string;
   handle: string;
@@ -172,11 +129,7 @@ const ATTRIBUTE_DEFS: {
   { name: "Ukuran Butiran", handle: "ukuran-butiran", values: PELLET_SIZES },
 ];
 
-// ---------------------------------------------------------------------------
-// Categories
-// ---------------------------------------------------------------------------
 
-/** Two departments, each cut into the shelves the storefront links to. */
 const CATEGORY_TREE: Record<string, string[]> = {
   Koi: [
     "Kohaku",
@@ -202,18 +155,11 @@ const CATEGORY_TREE: Record<string, string[]> = {
   ],
 };
 
-// ---------------------------------------------------------------------------
-// Koi catalog — generated from the variety table, two listings per variety
-// ---------------------------------------------------------------------------
 
 type KoiVariety = {
-  /** Must match a child of `Koi` in {@link CATEGORY_TREE}. */
   category: string;
-  /** Verified Commons files, or `[]` to fall back to a placeholder. */
   images: string[];
-  /** Rupiah band for a fish at the 45 cm reference size. */
   priceBand: [number, number];
-  /** Two listing variants of the variety: a title suffix and its blurb. */
   listings: [string, string][];
 };
 
@@ -444,23 +390,14 @@ const KOI_VARIETIES: KoiVariety[] = [
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Supplies catalog — everything under `/toko`
-// ---------------------------------------------------------------------------
 
 type SupplyItem = {
   title: string;
-  /** Must match a child of `Perlengkapan` in {@link CATEGORY_TREE}. */
   category: string;
-  /** Which axis this item is sold on. Feed/medication by weight, rest by grade.
-      Maps to an attribute through {@link SUPPLY_AXES}, not by name. */
   axis: "berat" | "grade";
-  /** Values from {@link SUPPLY_WEIGHTS} or {@link SUPPLY_GRADES}. */
   variants: string[];
-  /** Rupiah, for the first listed variant. */
   basePrice: number;
   description: string;
-  /** Feed only — drives the `tipe-pakan` / `ukuran-butiran` attributes. */
   feed?: { type: string; pellet: string };
 };
 
@@ -625,13 +562,9 @@ const SUPPLY_CATALOG: SupplyItem[] = [
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Sellers — 20 breeders, 10 supply shops
-// ---------------------------------------------------------------------------
 
 type SellerConfig = {
   name: string;
-  /** `farm` breeds its own koi; `shop` resells supplies. */
   kind: "farm" | "shop";
   city: string;
   province: string;
@@ -682,15 +615,11 @@ const SELLER_CONFIGS: SellerConfig[] = [
   ...SHOPS.map((s) => ({ ...s, kind: "shop" as const })),
 ];
 
-/** Local part derived from the name, so a seller's login is predictable. */
 const sellerEmail = (name: string) =>
   `${toHandle(name).replace(/-/g, ".")}@${EMAIL_DOMAIN}`;
 
 const PRIMARY_SELLER_EMAIL = sellerEmail(SELLER_CONFIGS[0].name);
 
-// ---------------------------------------------------------------------------
-// Test customers
-// ---------------------------------------------------------------------------
 
 const CUSTOMERS = [
   { first_name: "Budi", last_name: "Santoso", email: `budi@${EMAIL_DOMAIN}`, city: "Jakarta Selatan", address_1: "Jl. Kemang Raya 15", postal_code: "12730" },
@@ -700,40 +629,22 @@ const CUSTOMERS = [
   { first_name: "Rian", last_name: "Pratama", email: `rian@${EMAIL_DOMAIN}`, city: "Medan", address_1: "Jl. Sei Batang Hari 9", postal_code: "20154" },
 ];
 
-// ---------------------------------------------------------------------------
-// Demo farmer — one login that is both a customer and a seller (D-003)
-// ---------------------------------------------------------------------------
 
-/* T-020.9. The Farmer area (`/akun/kebun*`) and top-up sign in at
-   `/auth/customer/emailpass`, and `/vendor/*` at `/auth/member/emailpass`, so
-   the demo farmer needs a customer row with a wallet plus the member login and
-   its seller, all under this one email. It is Sakura Koi Farm, the first
-   seeded seller, so every existing login keeps working. */
 const DEMO_FARMER = {
   first_name: "Sakura",
   last_name: "Koi",
   email: PRIMARY_SELLER_EMAIL,
   phone: "081234567890",
-  /** Whole rupiah (D-011); enough to pay a listing fee and a join fee. */
   balance: 500_000,
-  /** D-003: one auth identity, both actors. */
   actors: ["customer", "member"] as const,
 };
 
-/* US-092 follow-up (QA found AC4's self-view empty). The Farmer area's own-bank
-   screen (`/akun/kebun`) reads `seller.payment_details`; a real registration
-   writes it via `POST /vendor/sellers/:id/payment-details`. Fake values only:
-   the number is a placeholder, never a real account. */
 const DEMO_FARMER_BANK = {
   bank_name: "BCA",
   holder_name: "Sakura Koi Farm",
   account_number: "1234567890",
 };
 
-// ---------------------------------------------------------------------------
-// Self-check — the one runnable check on the data above.
-// Runs on every seed, so a bad edit fails before any write happens.
-// ---------------------------------------------------------------------------
 
 const slugify = (value: string) =>
   value
@@ -764,8 +675,6 @@ export function assertSeedData(): void {
     "seller names must be unique"
   );
 
-  // T-020.9: the demo farmer must be a dual actor on a seeded seller's email,
-  // or the Farmer area and top-up have no working login after a seed.
   assert.ok(
     DEMO_FARMER.email.endsWith(`@${EMAIL_DOMAIN}`),
     `demo farmer must be on @${EMAIL_DOMAIN}: ${DEMO_FARMER.email}`
@@ -813,10 +722,6 @@ export function assertSeedData(): void {
     }
   }
 
-  /* Every handle the seeder attaches must exist in ATTRIBUTE_DEFS. This is the
-     check that was missing when `axis: "grade"` was passed straight through as
-     a handle — the attribute is seeded as "varian", so the run died mid-way
-     with 30 sellers already written. */
   const attrHandles = new Set(ATTRIBUTE_DEFS.map((a) => a.handle));
   const attachedHandles = [
     "ukuran",
@@ -845,8 +750,6 @@ export function assertSeedData(): void {
     assert.ok(def.values.length > 0, `attribute ${def.handle} has no values`);
   }
 
-  /* A variant axis must carry every value its variants name, since the
-     variant's `options` are matched against the attached axis values. */
   for (const axis of Object.values(SUPPLY_AXES)) {
     const def = ATTRIBUTE_DEFS.find((a) => a.handle === axis.handle);
     assert.ok(def?.axis, `${axis.handle} must be a variant axis`);
@@ -874,9 +777,6 @@ export function assertSeedData(): void {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Workflow helpers
-// ---------------------------------------------------------------------------
 
 const updateStoreCurrencies = createWorkflow(
   "update-store-currencies",
@@ -906,7 +806,6 @@ const updateStoreCurrencies = createWorkflow(
   }
 );
 
-/** Registers an emailpass identity, tolerating one that already exists. */
 export const authIdentityFor = async (
   container: MedusaContainer,
   email: string,
@@ -928,12 +827,6 @@ export const authIdentityFor = async (
   return providerIdentity.auth_identity_id!;
 };
 
-/**
- * T-020.10. The admin-koi login, created the way `medusa user` does: an
- * emailpass identity plus `createUserAccountWorkflow` (user row + `user_id` on
- * the identity). A user with this email already present means nothing to do.
- * `||`, not `??`: the `.env.template` placeholders are empty strings.
- */
 export async function seedAdminUser(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
@@ -946,8 +839,6 @@ export async function seedAdminUser(container: MedusaContainer) {
     filters: { email },
   });
   if (existingUsers[0]) {
-    // US-072 T-072.5 shows the removing admin's name in the bid panel; a user
-    // seeded without one renders the fallback. Backfill once, idempotently.
     const existing = existingUsers[0] as {
       id: string
       first_name?: string | null
@@ -976,20 +867,6 @@ export async function seedAdminUser(container: MedusaContainer) {
   logger.info(`Finished seeding admin user ${email}.`);
 }
 
-/**
- * T-020.9 follow-up (owner decision, 2026-12-03). Every seeded seller is a
- * customer too. Medusa's `authenticate()` keys on email/password alone, so a
- * seller's seeded identity can mint a customer token — but `/store/customers/me`
- * then 401s because that identity names no customer. A customer row with its
- * wallet makes the same login work on `/akun`, and D-003 wants both ids on the
- * one identity.
- *
- * Reads sellers from the database rather than the config list, so farms added
- * by other seed steps (for example `seedAdminDemo`) are covered too. Idempotent:
- * the customer lookup and the wallet workflow's own guard skip what exists, and
- * the metadata merge only writes when a key is missing. Runs on every seed,
- * including the already-seeded early-return path.
- */
 export async function seedSellerCustomers(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
@@ -999,7 +876,6 @@ export async function seedSellerCustomers(container: MedusaContainer) {
     entity: "seller",
     fields: ["id", "name", "email", "metadata"],
   });
-  // Deterministic phone suffixes regardless of query ordering.
   const sorted = [...sellers].sort((a, b) =>
     String(a.email ?? "").localeCompare(String(b.email ?? ""))
   );
@@ -1039,17 +915,12 @@ export async function seedSellerCustomers(container: MedusaContainer) {
       | string
       | undefined;
     if (!customerId && metadataCustomerId) {
-      // The identity names a customer the customer table does not have. Creating
-      // one would throw on the duplicate key; writing undefined would corrupt
-      // the metadata. Fail loudly so the bad row is fixed.
       throw new Error(
         `Seller ${email} has customer_id ${metadataCustomerId} on its auth identity but no customer row.`
       );
     }
 
     if (!customerId) {
-      // `createCustomerAccountWorkflow` stores customer_id on the identity and
-      // throws if one is already there, which the guard above rules out.
       const { result: created } = await createCustomerAccountWorkflow(
         container
       ).run({
@@ -1062,8 +933,6 @@ export async function seedSellerCustomers(container: MedusaContainer) {
               (seller.metadata as { kind?: string } | null)?.kind === "farm"
                 ? "Farm"
                 : "Shop",
-            // D-043: the column holds ciphertext. Deterministic per seller so
-            // the same profile is written when it is missing.
             phone: encryptPii(
               `0812${String(index + 1).padStart(8, "0")}`
             ) as string,
@@ -1073,13 +942,10 @@ export async function seedSellerCustomers(container: MedusaContainer) {
       customerId = created.id;
     }
 
-    // D-011: creates only when name and phone are complete, else a no-op.
     await createCustomerWalletWorkflow(container).run({
       input: { customer_id: customerId },
     });
 
-    // D-003: both ids on the one identity. Each account workflow set its own
-    // key; the merge keeps any other key a future step stores there.
     if (
       !identity.app_metadata?.customer_id ||
       !identity.app_metadata?.member_id
@@ -1094,7 +960,6 @@ export async function seedSellerCustomers(container: MedusaContainer) {
       });
     }
 
-    // The member exists, so a seller with no customer id left is inconsistent.
     if (!customerId) {
       throw new Error(`Seller ${email} has a member but no customer id.`);
     }
@@ -1103,14 +968,6 @@ export async function seedSellerCustomers(container: MedusaContainer) {
   logger.info(`Finished seeding customers for ${sorted.length} sellers.`);
 }
 
-/**
- * T-020.9. One auth identity with both actors (D-003): the customer row with
- * its wallet, and the member + open seller the seller loop already created for
- * `DEMO_FARMER.email`. Runs before the seller guard, so a database that already
- * has sellers still gets the farmer — a re-run finds everything and writes
- * nothing (customer lookup by email, the wallet workflow's own lock, and the
- * ledger check before the credit).
- */
 export async function seedDemoFarmer(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
@@ -1146,8 +1003,6 @@ export async function seedDemoFarmer(container: MedusaContainer) {
           email: DEMO_FARMER.email,
           first_name: DEMO_FARMER.first_name,
           last_name: DEMO_FARMER.last_name,
-          // US-092 T-092.1 (D-043): the phone column holds ciphertext; seed
-          // scripts skip the HTTP write middleware.
           phone: encryptPii(DEMO_FARMER.phone) as string,
         },
       },
@@ -1155,7 +1010,6 @@ export async function seedDemoFarmer(container: MedusaContainer) {
     customerId = created.id;
   }
 
-  // D-011: the wallet exists once the profile is complete (name + phone).
   await createCustomerWalletWorkflow(container).run({
     input: { customer_id: customerId },
   });
@@ -1187,8 +1041,6 @@ export async function seedDemoFarmer(container: MedusaContainer) {
     ]);
   }
 
-  // US-092 follow-up. The seller row exists by now (the caller checked the
-  // member). Skip when a row is already there, so a re-run writes nothing.
   const { data: demoSellers } = await query.graph({
     entity: "seller",
     fields: ["id", "payment_details.id"],
@@ -1200,8 +1052,6 @@ export async function seedDemoFarmer(container: MedusaContainer) {
       `Demo farmer ${DEMO_FARMER.email} already has payment details, skipping.`
     );
   } else if (demoSeller) {
-    // The seed skips the HTTP middleware, so encrypt here: same ciphertext a
-    // real `POST /vendor/sellers/:id/payment-details` produces (T-092.1).
     await updateSellerPaymentDetailsWorkflow(container).run({
       input: {
         seller_id: demoSeller.id,
@@ -1218,8 +1068,6 @@ export async function seedDemoFarmer(container: MedusaContainer) {
     );
   }
 
-  // D-003: both ids on this identity's app_metadata. Each account workflow set
-  // its own key; the merge keeps any other key a future step stores there.
   const memberId = existingMembers[0].id as string;
   const identity = await authModuleService.retrieveAuthIdentity(authIdentityId);
   await authModuleService.updateAuthIdentities({
@@ -1247,7 +1095,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
   logger.info("Seed data self-check passed.");
 
   logger.info("Seeding koi store data...");
-  // T-020.10: before every guard, so an already-seeded database still gets it.
   await seedAdminUser(container);
   const [store] = await storeModuleService.listStores();
   let defaultSalesChannel = await salesChannelModuleService.listSalesChannels({
@@ -1331,10 +1178,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
   logger.info("Finished seeding tax regions.");
 
   logger.info("Seeding publishable API key data...");
-  // Both storefronts read the key from the env file. Medusa always generates a
-  // new token, so a fresh database would otherwise force a PUBLISHABLE_KEY edit
-  // after every reseed. When the env already names a key, the seeded row takes
-  // that value instead and the env files never change.
   const configuredKey = (process.env.PUBLISHABLE_KEY ?? "").trim();
   if (configuredKey && !configuredKey.startsWith("pk_")) {
     throw new Error(
@@ -1347,9 +1190,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
     filters: { type: "publishable" },
   });
 
-  // Only the two fields this script uses: `query.graph` and the create
-  // workflow return different row shapes, and widening to either one drags in
-  // columns (salt, sales_channels_link) the other does not select.
   let publishableApiKey: { id: string; token?: string } | undefined =
     existingKeys?.find((key) => key.token === configuredKey) ?? existingKeys?.[0];
 
@@ -1367,9 +1207,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
   }
 
   if (configuredKey && publishableApiKey.token !== configuredKey) {
-    // Publishable tokens are stored in plain text and matched directly, so the
-    // row can take the env value as-is. The create workflow has no "create with
-    // this token" input, hence the update.
     const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION);
     await pg.raw(
       `UPDATE "api_key" SET "token" = ?, "redacted" = ? WHERE "id" = ?`,
@@ -1395,9 +1232,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
     }
     logger.info("Sales channel already linked to API key, skipping.");
   }
-  // Printed because both storefronts need it in the env file, and a key from a
-  // previous database will 500 the catalog pages. With PUBLISHABLE_KEY set, the
-  // seeded row already matches the env file and nothing needs updating.
   logger.info(
     `Publishable API key: ${publishableApiKey.token ?? publishableApiKey.id}` +
       (configuredKey ? " (from PUBLISHABLE_KEY)" : " (set it in the env file)")
@@ -1505,7 +1339,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
     return found;
   };
 
-  /** `{ id, value_ids }` for the named values, dropping any the attribute lacks. */
   const attach = (handle: string, names: string[]) => {
     const a = attr(handle);
     return {
@@ -1527,18 +1360,14 @@ export default async function seedKoiData({ container }: ExecArgs) {
     logger.info(
       "Koi sellers already exist, skipping seller, product, offer and customer seeding."
     );
-    // T-020.9: still complete the demo farmer on a database seeded before it.
     await seedDemoFarmer(container);
-    // The live auction and the admin-koi queues (owner request 2026-11-27).
     await seedLots({ container });
     await seedAdminDemo(container);
-    // T-020.9 follow-up: after seedAdminDemo, so its farms are covered too.
     await seedSellerCustomers(container);
     logger.info("Finished seeding.");
     return;
   }
 
-  // Deterministic PRNG (mulberry32) so a re-seed produces the same spread.
   let rngState = 0x9e3779b9;
   const rand = () => {
     rngState = (rngState + 0x6d2b79f5) | 0;
@@ -1607,11 +1436,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
               : `${sellerConfig.name} — penyedia perlengkapan kolam koi di ${location}.`,
           logo: sellerLogo(sellerConfig.name),
           banner: sellerBanner(sellerConfig.name),
-          /*
-           * The koi storefront reads location/speciality/rating/kind off
-           * `seller.metadata` — a public seller record carries no such
-           * columns. `kind` is what lets a card say "farm" or "shop".
-           */
           metadata: {
             kind: sellerConfig.kind,
             location,
@@ -1715,11 +1539,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
     });
     const serviceZoneId = serviceZones[0].id;
 
-    /*
-     * A live koi ships by oxygenated air cargo; a sack of feed goes by regular
-     * courier. Both sell in the same cart, so each seller carries both options
-     * and the buyer picks at checkout.
-     */
     await createSellerShippingOptionsWorkflow(container).run({
       input: {
         seller_id: seller.id,
@@ -1802,20 +1621,15 @@ export default async function seedKoiData({ container }: ExecArgs) {
     return handle;
   };
 
-  /** Everything an offer needs to know about the product it hangs off. */
   type PricedProduct = {
     product: CreateProductDTO;
-    /** Rupiah at the reference size/first variant. */
     basePrice: number;
-    /** Koi scale by body length; supplies take the base price per variant. */
     scaleByCm: boolean;
-    /** Which half of the market lists it. */
     soldBy: "farm" | "shop";
   };
 
   const priced: PricedProduct[] = [];
 
-  // --- Koi -----------------------------------------------------------------
   const SIZE_BANDS: string[][] = [
     ["25", "30", "35"],
     ["35", "40", "45"],
@@ -1875,7 +1689,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
     }
   }
 
-  // --- Supplies ------------------------------------------------------------
   for (const item of SUPPLY_CATALOG) {
     const handle = uniqueHandle(item.title);
     const skuBase = handle.toUpperCase().replace(/-/g, "");
@@ -1941,12 +1754,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
     },
   });
 
-  /*
-   * Round-robin first, then random extras: the cursor guarantees every seller
-   * in its pool gets at least one product before anyone gets a second, so no
-   * seeded seller's page renders empty. Random extras on top give the buybox
-   * several prices to rank on the busier products.
-   */
   const cursors = { farm: 0, shop: 0 };
   const poolFor = (kind: "farm" | "shop") => (kind === "farm" ? farms : shops);
   const nextInRotation = (kind: "farm" | "shop") => {
@@ -1981,11 +1788,9 @@ export default async function seedKoiData({ container }: ExecArgs) {
         const jitter = 1 + (rand() * 0.3 - 0.15); // ±15% between sellers
         let amount: number;
         if (meta.scaleByCm) {
-          // A longer fish costs more: the band price is quoted at 45 cm.
           const cm = Number.parseInt(variant.title, 10) || 45;
           amount = Math.round(meta.basePrice * (cm / 45) * jitter);
         } else {
-          // Feed and hardware scale with the pack, which the variant names.
           const packIndex = Math.max(
             0,
             meta.product.variants!.findIndex((v) => v.title === variant.title)
@@ -2009,7 +1814,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
               stock_levels: [
                 {
                   location_id: seller.stockLocationId,
-                  // A named koi is near-unique stock; feed sits in a warehouse.
                   stocked_quantity: meta.scaleByCm
                     ? randInt(1, 4)
                     : randInt(15, 180),
@@ -2029,8 +1833,6 @@ export default async function seedKoiData({ container }: ExecArgs) {
   logger.info(
     `Finished creating ${offers.length} offers across ${sellersWithOffers} sellers.`
   );
-  // A seller with no offer has an empty storefront page, which looks like a bug
-  // rather than seed data — so fail loudly instead of leaving it to be found.
   assert.equal(
     sellersWithOffers,
     sellers.length,
@@ -2075,14 +1877,9 @@ export default async function seedKoiData({ container }: ExecArgs) {
     `Finished seeding customers. Every seeded login uses password "${SEED_PASSWORD}".`
   );
 
-  // T-020.9: the seller loop above created the member and open seller for this
-  // email; the customer row and wallet complete the D-003 dual actor.
   await seedDemoFarmer(container);
 
-  // Owner request (2026-11-27): the live auction and every admin-koi queue.
   await seedLots({ container });
   await seedAdminDemo(container);
-  // T-020.9 follow-up: every seller in the database gets a customer row. Runs
-  // last so farms added by earlier seed steps are covered too.
   await seedSellerCustomers(container);
 }

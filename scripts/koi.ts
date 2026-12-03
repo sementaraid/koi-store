@@ -1,11 +1,3 @@
-/**
- * Koi Store's one entry point for environment work (plan R1, D-083).
- *
- *   bun run koi                         menu: command, environment, runtime, confirm
- *   bun run koi <command> [--local|--staging|--production] [--docker] [--yes]
- *
- * What may run where lives in scripts/koi/matrix.ts only.
- */
 import * as p from "@clack/prompts"
 import { parseArgs } from "node:util"
 import { build } from "./koi/commands/build"
@@ -50,7 +42,6 @@ const HANDLERS: Partial<Record<Command, Handler>> = {
   "env:edit": ({ env, args }) => editEnv(env, args),
 }
 
-/** Commands whose handler implements `--docker` (the matrix names the story for the rest). */
 const DOCKER_RUNTIMES: ReadonlySet<Command> = new Set(["build", "dev"])
 
 type Flags = Partial<Record<Environment | "docker" | "yes", boolean>>
@@ -77,7 +68,6 @@ function parseCli(argv: string[]): { flags: Flags; positionals: string[] } {
 
 const flagFor = (env: Environment) => `--${env}`
 
-/** Plan R4: exactly one environment; local unless the command can't run there. */
 async function resolveEnvironment(command: Command, flags: Flags, interactive: boolean): Promise<Environment> {
   const chosen = ENVIRONMENTS.filter((env) => flags[env])
   if (chosen.length > 1) fail(`Pick one environment, not ${chosen.map(flagFor).join(" and ")}.`)
@@ -141,7 +131,6 @@ async function requestFromArgs(name: string, flags: Flags, interactive: boolean)
   return { command: name, env, docker: flags.docker ?? false }
 }
 
-/** Plan R6: a "no" cell exits before anything runs. */
 function assertAllowed({ command, env }: Request): void {
   if (cellFor(command, env) !== "no") return
   const allowed = allowedEnvironments(command).map(flagFor).join(", ")
@@ -160,10 +149,6 @@ function handlerFor(command: Command): Handler {
   return HANDLERS[command] ?? fail(`${command} is not implemented yet (${specOf(command).story}).`)
 }
 
-/**
- * Applies the matrix cell's confirmation (plan R2, R6). The menu always ends
- * with a confirm step; with flags, only the cells that ask for one prompt.
- */
 async function confirmRun(
   { command, env }: Request,
   { yes, interactive, fromMenu }: { yes: boolean; interactive: boolean; fromMenu: boolean },
@@ -176,7 +161,6 @@ async function confirmRun(
   }
   if ((cell === "yes" && !fromMenu) || yes) return
   if (!interactive) fail(`${command} ${flagFor(env)} asks for confirmation. Pass --yes to run without a prompt.`)
-  // The handler backs up first and asks after the backup (plan R17).
   if (cell === "backup-then-confirm") return
 
   await confirmOrExit(`Run ${command} on ${env}?`, "Nothing ran.")
@@ -204,7 +188,6 @@ async function main(): Promise<never> {
   const handler = handlerFor(request.command)
   await confirmRun(request, { yes: flags.yes ?? false, interactive, fromMenu })
 
-  // env:edit is how a failing check gets fixed, so it is the one command that skips it.
   const values = request.command === "env:edit" ? {} : checkEnv(request.env)
   process.exit(await handler({ env: request.env, args, values, docker: request.docker, yes: flags.yes ?? false }))
 }

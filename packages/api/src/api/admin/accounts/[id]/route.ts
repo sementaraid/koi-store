@@ -12,8 +12,6 @@ import {
 
 export type AdminAccountDetailResponse = { account: AdminAccount }
 
-// US-070 T-070.1a: one user's row, the same shape as the list. Read only; the
-// wallet ledger and strikes are the existing routes' jobs.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<AdminAccountDetailResponse>

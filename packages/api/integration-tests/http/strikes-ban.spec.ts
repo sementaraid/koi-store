@@ -21,11 +21,6 @@ import { createFeeCategoriesWorkflow } from "../../src/workflows/fee-categories"
 
 jest.setTimeout(120 * 1000)
 
-// US-059 T-059.1b (AC2, D-047, D-054, D-055, D-058): the ban gate at exactly
-// three actions — join, bid, create auction. 2 active strikes refuse with
-// `banned_customer` / `banned_seller` and write nothing; 1 active, one removed
-// or one expired (181 days) do not block. Paid, shipped and the farmer's claim
-// decision are untouched, as are money rows everywhere.
 
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
@@ -86,8 +81,6 @@ medusaIntegrationTestRunner({
           id,
         ])
 
-    // A strike row straight from the module service (T-059.1a's admin routes
-    // are covered by strikes.spec.ts; this spec only needs the state).
     const strike = async (customerId: string) => {
       const [row] = await moderation().createStrikes([
         {
@@ -102,7 +95,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // A customer with a wallet holding `balance` rupiah.
     const customer = async (balance = 150_000) => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -177,8 +169,6 @@ medusaIntegrationTestRunner({
         .listWalletTransactions({ wallet_id: walletId })
         .then((rows) => rows.filter((t) => t.type === "join_fee"))
 
-    // A farmer as US-020 leaves one: customer + member on one identity (with
-    // app_metadata.customer_id), an approved seller, a member token.
     const registerFarm = async () => {
       const container = getContainer()
       const email = `ban-farm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -254,7 +244,6 @@ medusaIntegrationTestRunner({
           photos: ["http://localhost:9000/static/koi.jpg"],
           ob: 1_000_000,
           kb: 100_000,
-          // US-105 (D-081): required on every new lot.
           variety: "Kohaku",
           size_cm: 55,
         },
@@ -452,7 +441,6 @@ medusaIntegrationTestRunner({
         })
         const paidLot = await lot(sold.id, {
           product_id: "prod_ban_paid",
-          // US-108 (D-068): an admin confirms payment, so the lot starts paid.
           status: "paid",
           winner_customer_id: winner.id,
           final_price: 1_500_000,
@@ -495,7 +483,6 @@ medusaIntegrationTestRunner({
         expect(accepted.status).toEqual(200)
         expect(accepted.data.claim).toMatchObject({ status: "approved" })
 
-        // Shipping and the claim accept move no money row anywhere.
         expect(await wallets().listWalletTransactions()).toHaveLength(
           ledgerBefore.length
         )

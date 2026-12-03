@@ -8,9 +8,6 @@ import type { AdminRejectAuctionType } from "../../validators"
 
 export type AdminRejectAuctionResponse = { auction: AdminAuction }
 
-// US-032 AC4/AC5: back to `draft` with the reason the farmer reads; any fee
-// override is cleared. Nothing is charged or refunded. 409 when the auction is
-// not pending approval.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminRejectAuctionType>,
   res: MedusaResponse<AdminRejectAuctionResponse>

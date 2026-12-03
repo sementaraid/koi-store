@@ -11,12 +11,6 @@ import {
 } from "../../route"
 import type { AdminRefundPayoutType } from "../../validators"
 
-// US-110 T-110.7 (AC6, D-075, D-002): the admin records the manual refund to
-// the winner from the company account. Allowed on an approved refund claim or a
-// `paid` lot the farmer never shipped; the payout becomes `cancelled` and is
-// never paid. The amount is the winning price, not typed. 404 unknown payout;
-// 409 already refunded, already paid to the farm, or no refund applies. Admin
-// auth is Medusa's /admin default.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminRefundPayoutType>,
   res: MedusaResponse<AdminPayoutResponse>

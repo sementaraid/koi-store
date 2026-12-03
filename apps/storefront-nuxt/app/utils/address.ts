@@ -37,7 +37,6 @@ const nameError = (value: string, label: string) => {
   return text.length > 50 ? `${label[0].toUpperCase()}${label.slice(1)} maksimal 50 karakter` : undefined
 }
 
-/** Digits after the +62 prefix: drops a typed +62 / 62 / leading 0. */
 export const localPhone = (value: string) => normalizePhone(value).replace(/^(62|0)+/, '')
 
 const fullNameJoin = (address: AddressRecord) => [address.first_name, address.last_name].filter(Boolean).join(' ')
@@ -114,8 +113,6 @@ export const validateAddress = (input: AddressInput): AddressErrors => {
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as AddressErrors
 }
 
-/** "Nama · 0812…" line shown on a card. */
-/** "0812 1111 0001" from a stored "+6281211110001". */
 export const displayPhone = (value: string) =>
   `0${localPhone(value)}`.replace(/^(\d{4})(\d{4})(\d+)$/, '$1 $2 $3')
 

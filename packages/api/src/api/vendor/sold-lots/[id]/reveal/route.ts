@@ -9,10 +9,6 @@ import {
 import type { VendorRevealSoldLotType } from "../../validators"
 import "../../../../../types/seller-context"
 
-// US-051 T-051.5 (AC4, AC5, D-056): the farmer reveals the winner's full
-// default shipping address for their own sold lot. One audit row per reveal;
-// a lot that is not the caller's seller's, or has no default address, is 404
-// with no row. Identity from `req.seller_context` / `req.auth_context`.
 export const POST = async (
   req: AuthenticatedMedusaRequest<VendorRevealSoldLotType>,
   res: MedusaResponse<RevealWinnerAddressResult>

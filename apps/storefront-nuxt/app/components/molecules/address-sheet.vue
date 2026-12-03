@@ -10,7 +10,6 @@ const emit = defineEmits<{ done: [] }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-// Bottom sheet on phones, right-hand panel from md up.
 const desktop = ref(false)
 onMounted(() => {
   const query = window.matchMedia('(min-width: 768px)')

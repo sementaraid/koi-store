@@ -17,13 +17,6 @@ export type StoreClaimConfirmed = {
 
 export type StoreClaimConfirmResponse = { claim: StoreClaimConfirmed }
 
-// US-056 T-056.1a (AC1, D-038, D-055, D-058): the winner confirms the farmer
-// did the refund or the replacement (`resolved → confirmed`) on their own won
-// lot. Body-less, identity from `req.auth_context.actor_id`, never the body.
-// Another customer's lot, a lot with no claim or an unknown lot is 404 (no
-// existence leak); any status but `resolved` is a 409 `claim_not_resolved`
-// (Medusa rewrites a 409 body, so the app keys on the status). No money moves
-// (D-058).
 export const POST = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<StoreClaimConfirmResponse>
@@ -39,8 +32,6 @@ export const POST = async (
     )
   }
 
-  // The route is keyed by lot (`/won-lots/:id`). The claim is the caller's
-  // own on that lot, so another customer's claim reads as missing.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [claim],

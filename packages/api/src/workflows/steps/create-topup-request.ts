@@ -8,8 +8,6 @@ export type CreateTopupRequestStepInput = {
   screenshot_file_key: string
 }
 
-// Single mutation: insert one pending request. No ledger row: the balance only
-// changes when admin approves (US-012). Compensation deletes the row.
 export const createTopupRequestStep = createStep(
   "create-topup-request",
   async (input: CreateTopupRequestStepInput, { container }) => {

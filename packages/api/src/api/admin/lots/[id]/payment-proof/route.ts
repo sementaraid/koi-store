@@ -5,9 +5,6 @@ import type {
 } from "@medusajs/framework/http"
 import { sendPrivateImage } from "../../../../utils/private-image"
 
-// US-109 T-109.1 (AC2, D-018, D-002): the admin-koi queue streams the winner's
-// transfer proof here. The file is private and never exposed as a URL; Medusa's
-// /admin auth requires an admin token. 404 for an unknown lot or no proof.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse

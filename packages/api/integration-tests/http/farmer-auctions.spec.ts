@@ -17,9 +17,6 @@ import { createCustomerWalletWorkflow } from "../../src/workflows/create-custome
 import { createStep, createWorkflow, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { setLotsEndTimeStep } from "../../src/workflows/steps/auction"
 
-// US-030 T-030.8: the real step, plus a step that fails after it, so the
-// workflow's compensation actually runs. A step only builds inside a workflow
-// definition, so the check cannot call it on its own.
 const failAfterLotsStep = createStep(
   "qa-fail-after-lots",
   async () => {
@@ -37,9 +34,6 @@ const setLotsEndTimeTestWorkflow = createWorkflow(
 
 jest.setTimeout(120 * 1000)
 
-// US-030 T-030.1/T-030.2/T-030.6: the auction module, the create-auction
-// workflow and the /vendor/auctions routes. Same registration sequence as
-// admin-farms.spec.ts: a real seller, a member token plus `x-seller-id`.
 
 const DAY = 24 * 60 * 60 * 1000
 type HttpError = { response: { status: number; data: { message?: string } } }
@@ -66,8 +60,6 @@ medusaIntegrationTestRunner({
       storeHeaders = { "x-publishable-api-key": key.token }
     })
 
-    // A farmer as US-020 leaves one: a customer and member on one identity, a
-    // seller. `open` when asked to approve it.
     const registerFarm = async (options: { approve?: boolean } = {}) => {
       const container = getContainer()
       const email = `auction-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -108,7 +100,6 @@ medusaIntegrationTestRunner({
       return { seller, customer, vendor }
     }
 
-    // A fee table row with the amounts this suite asserts on.
     const createCategory = async (suffix: string) => {
       const { result } = await createFeeCategoriesWorkflow(getContainer()).run({
         input: {
@@ -132,7 +123,6 @@ medusaIntegrationTestRunner({
       photos: [photo],
       ob: 1_000_000,
       kb: 100_000,
-      // US-105 (D-081): required on every new lot.
       variety: "Kohaku",
       size_cm: 55,
       ...overrides,
@@ -197,13 +187,9 @@ medusaIntegrationTestRunner({
 
       expect(created.status).toEqual(201)
       const auction = created.data.auction
-      // AC8: a new auction is draft.
       expect(auction.status).toEqual("draft")
-      // AC4 + D-032: listing fee = the category's per-lot fee × lots; join fee
-      // is the category's join fee. The body never carried a fee.
       expect(auction.listing_fee).toEqual(100_000)
       expect(auction.join_fee).toEqual(100_000)
-      // AC6: the extend window in force at creation is stored.
       expect(auction.extend_window_minutes).toEqual(9)
       expect(auction.lots).toHaveLength(2)
 
@@ -211,7 +197,6 @@ medusaIntegrationTestRunner({
       expect(stored.status).toEqual("draft")
       expect(stored.listing_fee).toEqual(100_000)
       expect(stored.extend_window_minutes).toEqual(9)
-      // AC2: current price starts at OB; the lot is open.
       const lots = (stored.lots ?? []) as {
         ob: number
         current_price: number
@@ -224,11 +209,9 @@ medusaIntegrationTestRunner({
         [1_000_000, 1_000_000, "open"],
         [2_000_000, 2_000_000, "open"],
       ])
-      // Every lot has its own Mercur product (photos + description live there).
       const productIds = lots.map((l) => l.product_id)
       expect(new Set(productIds).size).toEqual(2)
 
-      // The readOnly links resolve: auction → seller, lot → product.
       const {
         data: [linked],
       } = await getContainer()
@@ -271,7 +254,6 @@ medusaIntegrationTestRunner({
           fields: ["fee_category_id", "lots.id"],
           filters: { id: created.data.auction.id },
         })
-      // One category on the auction, and nothing per lot that could differ.
       expect(row.fee_category_id).toEqual(category.id)
       expect(row.fee_category_id).not.toEqual(other.id)
       expect(row.lots).toHaveLength(2)
@@ -288,7 +270,6 @@ medusaIntegrationTestRunner({
       expect(created.status).toEqual(201)
       const before = await auctionById(created.data.auction.id)
 
-      // A later settings change and a later fee-table change.
       await updatePlatformSettingsWorkflow(container).run({
         input: { update: { extend_window_minutes: 15 } },
       })
@@ -318,7 +299,6 @@ medusaIntegrationTestRunner({
         )
       ).toEqual(403)
 
-      // Nothing was written.
       const { data } = await container
         .resolve(ContainerRegistrationKeys.QUERY)
         .graph({
@@ -328,8 +308,6 @@ medusaIntegrationTestRunner({
         })
       expect(data).toHaveLength(0)
 
-      // The x-seller-id header is required on /vendor/* routes (Mercur's
-      // ensureSellerMiddleware). NOT_ALLOWED maps to 400.
       expect(
         await statusOf(
           api.post("/vendor/auctions", auctionBody(category.id), {
@@ -350,14 +328,12 @@ medusaIntegrationTestRunner({
         statusOf(api.post("/vendor/auctions", body, { headers: vendor }))
 
       expect(await post(auctionBody(category.id, { lots: manyLots }))).toEqual(400)
-      // Length outside auction_min_days..auction_max_days.
       expect(
         await post(auctionBody(category.id, { start_at: iso(0), end_at: iso(8 * DAY) }))
       ).toEqual(400)
       expect(
         await post(auctionBody(category.id, { start_at: iso(DAY), end_at: iso(DAY / 2) }))
       ).toEqual(400)
-      // Missing and malformed fields.
       const { fee_category_id: _unused, ...noCategory } = auctionBody(category.id)
       expect(await post(noCategory)).toEqual(400)
       expect(await post(auctionBody("feecat_missing"))).toEqual(400)
@@ -365,7 +341,6 @@ medusaIntegrationTestRunner({
       expect(await post(auctionBody(category.id, { lots: [] }))).toEqual(400)
       expect(await post(auctionBody(category.id, { lots: [lot({ photos: [] })] }))).toEqual(400)
       expect(await post(auctionBody(category.id, { lots: [lot({ ob: 1.5 })] }))).toEqual(400)
-      // The farmer cannot set fees: a body field is refused, not accepted.
       expect(
         await post(auctionBody(category.id, { listing_fee: 1, join_fee: 1 }))
       ).toEqual(400)
@@ -389,13 +364,10 @@ medusaIntegrationTestRunner({
       )
       expect(updated.status).toEqual(200)
       expect(updated.data.auction.delivery_method).toEqual("self_delivery")
-      // The fees stay the creation snapshot.
       expect(updated.data.auction.listing_fee).toEqual(
         created.data.auction.listing_fee
       )
 
-      // T-030.8: the lots follow the new end_at, and a lot added after the
-      // edit takes it too.
       const lotEndTimes = async () =>
         (
           await container
@@ -412,15 +384,12 @@ medusaIntegrationTestRunner({
       expect(addedLot.status).toEqual(201)
       expect(await lotEndTimes()).toEqual([newEnd, newEnd])
 
-      // A body that tries to set a fee is refused.
       expect(
         await statusOf(
           api.post(`/vendor/auctions/${auctionId}`, { listing_fee: 1 }, { headers: vendor })
         )
       ).toEqual(400)
 
-      // Once submitted (US-031), the draft edit stops. Simulated here because
-      // the submit workflow is US-031's task.
       await container
         .resolve<AuctionModuleService>(AUCTION_MODULE)
         .updateAuctions([{ id: auctionId, status: "pending_approval" }])
@@ -434,7 +403,6 @@ medusaIntegrationTestRunner({
         )
       ).toEqual(409)
 
-      // Another seller cannot edit or list it.
       const other = await registerFarm({ approve: true })
       expect(
         await statusOf(
@@ -458,7 +426,6 @@ medusaIntegrationTestRunner({
       expect(theirs.data.auctions[0].seller_id).toEqual(seller.id)
     })
 
-    // US-031: the customer's wallet (D-011) holding `amount` rupiah.
     const fundWallet = async (customerId: string, amount: number) => {
       const container = getContainer()
       await createCustomerWalletWorkflow(container).run({
@@ -485,10 +452,6 @@ medusaIntegrationTestRunner({
           .listWalletTransactions({ wallet_id: walletId, type: "listing_fee" })
       ).length
 
-    // US-030 T-030.8, the half the edit test above cannot show: the test runner
-    // rolls a failed workflow's steps back in memory, so a broken compensation
-    // still ends with the old end_times. This runs the real step, then fails a
-    // step after it, so the compensation has to put the old end_times back.
     it("setLotsEndTimeStep's compensation puts every lot's old end_time back (US-030 T-030.8)", async () => {
       const container = getContainer()
       const auctionsSvc = container.resolve<AuctionModuleService>(AUCTION_MODULE)
@@ -520,9 +483,6 @@ medusaIntegrationTestRunner({
           .map((l) => new Date(l.end_time).getTime())
           .sort()
 
-      // The failing step rolls the mutation back through the real compensation.
-      // `run` reports the failure in its own result instead of throwing here,
-      // so the assertions are on what is left in the table.
       const run = await setLotsEndTimeTestWorkflow(container)
         .run({ input, throwOnError: false })
       expect(run.errors?.length).toBeGreaterThan(0)
@@ -545,7 +505,6 @@ medusaIntegrationTestRunner({
       const auctionId = created.data.auction.id
       expect(created.data.auction.listing_fee).toEqual(50_000)
 
-      // Draft lot editing (D-032): add two lots, remove one.
       const added = await api.post(
         `/vendor/auctions/${auctionId}/lots`,
         { lots: [lot({ title: "Showa 45" }), lot({ title: "Asagi 40" })] },
@@ -559,10 +518,8 @@ medusaIntegrationTestRunner({
         { headers: vendor }
       )
       expect(removed.data.auction.lots).toHaveLength(2)
-      // Lot edits don't touch the fees; submit does.
       expect(removed.data.auction.listing_fee).toEqual(50_000)
 
-      // Another category, and a fee-table change after creation.
       await api.post(`/vendor/auctions/${auctionId}`, { fee_category_id: second.id }, {
         headers: vendor,
       })
@@ -579,17 +536,12 @@ medusaIntegrationTestRunner({
       expect(submitted.status).toEqual(200)
       expect(submitted.data.auction).toMatchObject({
         status: "pending_approval",
-        // 70.000 × 2 lots; join fee once.
         listing_fee: 140_000,
         join_fee: 150_000,
-        // mvp-Q15 verified at runtime: the member token's app_metadata carries
-        // the customer_id of the same auth identity.
         payer_customer_id: customer.id,
       })
-      // AC8: nothing charged at submit.
       expect(await listingFeeRows(walletId)).toEqual(0)
 
-      // A submitted auction is no longer a draft: no lot edits, no resubmit.
       expect(
         await statusOf(
           api.post(`/vendor/auctions/${auctionId}/lots`, { lots: [lot()] }, { headers: vendor })
@@ -651,21 +603,18 @@ medusaIntegrationTestRunner({
         { headers: vendor }
       )
       const auctionId = created.data.auction.id
-      // A fee-table change the refused submit must not save.
       await container
         .resolve<import("../../src/modules/platform-settings/service").default>(
           "platform_settings"
         )
         .updateFeeCategories([{ id: category.id, listing_fee: 60_000 }])
 
-      // Rp119.999 against a recomputed fee of Rp120.000.
       const walletId = await fundWallet(customer.id, 119_999)
       const refused = await api
         .post(`/vendor/auctions/${auctionId}/submit`, {}, { headers: vendor })
         .catch((e: HttpError & { response: { data: { code?: string } } }) => e.response)
       expect(refused.status).toEqual(400)
       expect(refused.data.code).toEqual("insufficient_balance")
-      // D-055: Indonesian, id-ID rupiah, shown verbatim.
       expect(refused.data.message).toEqual(
         "Saldo Rp119.999 kurang dari biaya pasang lelang Rp120.000."
       )
@@ -681,7 +630,6 @@ medusaIntegrationTestRunner({
       })
       expect(await listingFeeRows(walletId)).toEqual(0)
 
-      // A farmer with no wallet at all is refused the same way.
       const noWallet = await registerFarm({ approve: true })
       const other = await api.post(
         "/vendor/auctions",
@@ -699,7 +647,6 @@ medusaIntegrationTestRunner({
       const { seller, customer, vendor } = await registerFarm()
       const category = await createCategory("closed")
       await fundWallet(customer.id, 1_000_000)
-      // The farm can't create one while pending, so the row is written directly.
       const [auction] = await getContainer()
         .resolve<AuctionModuleService>(AUCTION_MODULE)
         .createAuctions([
@@ -725,9 +672,6 @@ medusaIntegrationTestRunner({
       expect(stored.payer_customer_id).toBeNull()
     })
 
-    // US-021 T-021.4: a rejected (suspended + approved_at null) and a
-    // terminated seller are refused on both create and submit. Pending is
-    // covered above (`refuses a seller whose farm is not open`).
     const directDraft = async (seller_id: string, fee_category_id: string) => {
       const [auction] = await getContainer()
         .resolve<AuctionModuleService>(AUCTION_MODULE)
@@ -764,7 +708,6 @@ medusaIntegrationTestRunner({
       const category = await createCategory("rej")
       await fundWallet(customer.id, 1_000_000)
 
-      // Rejection is Mercur's suspend on a never-approved farm (D-015).
       await suspendSellerWorkflow(getContainer()).run({
         input: { seller_id: seller.id, reason: "Foto KTP tidak jelas." },
       })
@@ -784,7 +727,6 @@ medusaIntegrationTestRunner({
       })
       expect(rejected.rejected_at).toBeTruthy()
 
-      // Create is refused and nothing is written.
       expect(
         await statusOf(
           api.post("/vendor/auctions", auctionBody(category.id), { headers: vendor })
@@ -795,7 +737,6 @@ medusaIntegrationTestRunner({
         .graph({ entity: "auction", fields: ["id"], filters: { seller_id: seller.id } })
       expect(created).toHaveLength(0)
 
-      // Submit of an existing draft is refused too, and the draft stays put.
       const auction = await directDraft(seller.id, category.id)
       expect(
         await statusOf(api.post(`/vendor/auctions/${auction.id}/submit`, {}, { headers: vendor }))
@@ -837,8 +778,6 @@ medusaIntegrationTestRunner({
       ).toEqual("draft")
     })
 
-    // US-105 AC1/AC4 (D-081): every koi field is saved on create and served
-    // back by the vendor lot read; only variety and size are required.
     it("saves every koi field on create and serves it back (US-105 AC1, AC4)", async () => {
       const { vendor } = await registerFarm({ approve: true })
       const category = await createCategory("koi")

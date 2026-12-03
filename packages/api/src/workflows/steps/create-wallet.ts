@@ -2,8 +2,6 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { WALLET_MODULE } from "../../modules/wallet"
 import type WalletModuleService from "../../modules/wallet/service"
 
-// Single mutation: create an empty wallet (no balance column; balance is the sum
-// of its transactions). Compensation deletes the wallet this step created.
 export const createWalletStep = createStep(
   "create-wallet",
   async (_: void, { container }) => {

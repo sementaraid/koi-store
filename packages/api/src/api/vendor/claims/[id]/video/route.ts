@@ -5,14 +5,8 @@ import type {
 } from "@medusajs/framework/http"
 import { sendPrivateVideo } from "../../../../utils/private-image"
 import { assertSellerNotTerminated } from "../../../../../workflows/steps/sold-lot"
-// Brings the `seller_context` request augmentation into this module's program
-// (the Koi apps type-check these routes through .mercur/routes.d.ts).
 import "../../../../../types/seller-context"
 
-// US-054 T-054.1b (AC3, D-018, D-054): the claim's unboxing video, bytes only,
-// private. The farmer must own the claim's lot (`seller_id`) and the farm must
-// not be terminated; another farm is 404 with no existence leak. The list
-// never carries the key, so this is the only way to the bytes.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse

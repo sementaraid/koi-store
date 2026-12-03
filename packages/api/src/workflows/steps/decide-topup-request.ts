@@ -10,14 +10,6 @@ export type DecideTopupRequestStepInput = {
   reason: string | null
 }
 
-// One mutation: the decision. The request row is not the ledger, so updating it
-// is allowed; compensation restores exactly the fields this step changed, so a
-// later failure leaves the request pending again.
-// decided_at is set here (not in the composition body) so the server's clock
-// decides when the decision happened.
-// Only a pending request can be decided (AC3). Under the workflow's per-request
-// lock this read-then-write is safe: a concurrent approval waits for the lock,
-// then sees the first decision here and is refused with 409.
 export const decideTopupRequestStep = createStep(
   "decide-topup-request",
   async (input: DecideTopupRequestStepInput, { container }) => {
@@ -73,10 +65,6 @@ export type CreateManualTopupStepInput = {
   created_by: string
 }
 
-// One mutation: append the credit. Deliberately the workflow's LAST step and
-// given no compensation: wallet transactions are append-only (plan.md "Rules"),
-// and with nothing after it no later failure can require it undone. The
-// request update that precedes it does compensate.
 export const createManualTopupStep = createStep(
   "create-manual-topup",
   async (input: CreateManualTopupStepInput, { container }) => {

@@ -5,19 +5,10 @@ import { getAuctionJoinFeeRefundsStep, refundJoinFeesStep } from "./steps/join-f
 import { validateSellerOpenStep } from "./steps/validate-seller-open"
 
 export type CancelAuctionWorkflowInput = {
-  // From req.seller_context; never the body.
   seller_id: string
   auction_id: string
 }
 
-// US-060 T-060.1 (AC1–AC3, D-022, D-031, D-034, D-035): a farmer cancels while
-// `draft`, `pending_approval` or `scheduled`. The refund is each participant's
-// own recorded `join_fee`, appended as a `refund` (+) row; the listing fee is
-// never refunded. Lots are untouched (D-035: only an admin writes `cancelled`).
-// Same lock key as approve/reject/start/close, so the status can't move between
-// the guard and the write. The refund is ONE batched insert and the last
-// mutation: the ledger is append-only, so it has no compensation; a failure
-// before it leaves the status step to compensate back.
 export const cancelAuctionWorkflow = createWorkflow(
   "cancel-auction",
   function (input: CancelAuctionWorkflowInput) {
@@ -26,7 +17,6 @@ export const cancelAuctionWorkflow = createWorkflow(
       name: "cancel-auction-lock",
     })
 
-    // D-054: not an exception — a suspended farm cannot cancel.
     validateSellerOpenStep({ seller_id: input.seller_id })
 
     getCancellableAuctionStep({

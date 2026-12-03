@@ -12,10 +12,6 @@ import type WalletModuleService from "../../src/modules/wallet/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-111 T-111.1 (AC1, AC5, D-070, D-080): joining one lot — one
-// (customer, lot) participant, one `join_fee` (−) referencing the lot, under
-// the lot and wallet locks. A join made per auction before US-111 keeps
-// access to every lot of that auction (D-080).
 
 const DAY = 24 * 60 * 60 * 1000
 const OB = 1_000_000
@@ -54,7 +50,6 @@ medusaIntegrationTestRunner({
     const wallets = () =>
       getContainer().resolve<WalletModuleService>(WALLET_MODULE)
 
-    // A customer, optionally with a wallet holding `balance` rupiah.
     const customer = async (balance: number | null) => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -259,7 +254,6 @@ medusaIntegrationTestRunner({
       )
       expect(refused.status).toEqual(400)
       expect(refused.data.code).toEqual("insufficient_balance")
-      // D-055: Indonesian, id-ID rupiah, shown verbatim.
       expect(refused.data.message).toEqual(
         "Saldo Rp40.000 kurang dari biaya ikut lelang Rp100.000."
       )
@@ -406,7 +400,6 @@ medusaIntegrationTestRunner({
       const { id: auctionId } = await auction()
       const first = await lot(auctionId)
       const second = await lot(auctionId)
-      // The old rule's row: one auction-wide participant, one charge.
       await auctions().createAuctionParticipants([
         { auction_id: auctionId, customer_id: customerId },
       ])
@@ -423,14 +416,12 @@ medusaIntegrationTestRunner({
       const state = await api.get(`/store/lots/${first.id}/join`, { headers: auth })
       expect(state.data).toEqual({ joined: true, join_fee: 100_000 })
 
-      // No second charge: the join is refused as already joined.
       expect(
         (await failure(api.post(`/store/lots/${first.id}/join`, {}, { headers: auth }))).status
       ).toEqual(409)
       expect(await joinFeeRows(walletId!)).toHaveLength(1)
       expect(await balanceOf(walletId!)).toEqual(50_000)
 
-      // Both lots accept a bid under the carry-over.
       for (const seeded of [first, second]) {
         const bid = await api.post(
           "/store/bids",

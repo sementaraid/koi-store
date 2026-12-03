@@ -5,8 +5,6 @@ jest.setTimeout(60 * 1000)
 
 type HttpError = { response: { status: number } }
 
-// US-002 AC3 / D-008: the backend, not only the storefront form, requires a
-// valid phone on registration and refuses to clear it later.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -21,7 +19,6 @@ medusaIntegrationTestRunner({
         key = apiKey.token
       })
 
-      // Real flow: register an emailpass identity, then create the customer.
       const registrationToken = async (email: string) => {
         const res = await api.post("/auth/customer/emailpass/register", {
           email,

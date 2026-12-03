@@ -5,8 +5,6 @@ import {
   isProfileComplete,
 } from "../workflows/create-customer-wallet"
 
-// Creates the customer's wallet once the profile is complete (T-010.5). The
-// workflow re-checks under a lock, so a redelivered event is harmless.
 export default async function customerWalletHandler({
   event,
   container,
@@ -35,9 +33,6 @@ export default async function customerWalletHandler({
   }
 }
 
-// Event names verified against Medusa's Customer Module events reference:
-// customer.created (createCustomersWorkflow, createCustomerAccountWorkflow) and
-// customer.updated (updateCustomersWorkflow).
 export const config: SubscriberConfig = {
   event: ["customer.created", "customer.updated"],
 }

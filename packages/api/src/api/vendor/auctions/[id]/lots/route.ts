@@ -5,13 +5,8 @@ import type {
 import { addDraftLotsWorkflow } from "../../../../../workflows/draft-auction-lots"
 import { getVendorAuctionDetail, type VendorAuctionDetailResponse } from "../route"
 import type { VendorAddDraftLotsType } from "../../validators"
-// Brings the `seller_context` request augmentation into this module's program.
-// The Koi apps type-check these routes through `.mercur/routes.d.ts`, whose
-// import graph would otherwise never reach `src/types/`.
 import "../../../../../types/seller-context"
 
-// D-032: add lots to a draft (e.g. after a rejection). Fees are recomputed at
-// the next submit, not here.
 export const POST = async (
   req: AuthenticatedMedusaRequest<VendorAddDraftLotsType>,
   res: MedusaResponse<VendorAuctionDetailResponse>

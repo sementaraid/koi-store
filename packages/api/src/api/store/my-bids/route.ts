@@ -7,23 +7,14 @@ import type { LotStatus } from "../../../modules/auction/models/lot"
 import { STORE_LOT_FIELDS, toStoreLots, type StoreLot } from "../lots/route"
 import type { StoreGetMyBidsParamsType } from "./validators"
 
-// US-096 T-096.2 (AC4, AC5): the caller's own position on every lot they hold a
-// non-removed bid on. Customer token only (middlewares.ts); identity from
-// auth_context. Reads only. `won`/`lost` come from the lot's saved
-// winner_customer_id and status (set by the close job), never recomputed.
-// No other customer's id or name leaves this route: `lot` is the same public
-// shape as `GET /store/lots`, and only the caller's own amounts are added.
 
 export type MyBidPosition = "highest" | "outbid" | "won" | "lost" | "cancelled"
 
 export type StoreMyBidLot = {
   lot_id: string
   position: MyBidPosition
-  // The raw lot status (`open`, `won`, `paid`, `shipped`, …) for the caller's
-  // own lots. null when `lost`: another customer's result stays private.
   lot_status: LotStatus | null
   my_highest_bid: number
-  // The caller's non-removed bids, newest first, for the "Anda" history label.
   my_bids: { amount: number; created_at: string }[]
   lot: StoreLot
 }
@@ -38,8 +29,6 @@ type LotBid = {
   removed_at: string | Date | null
 }
 
-// Same rule as the close step and the removal step: highest amount, ties to
-// the first recorded, removed bids excluded (US-072 AC2/AC3).
 const topBidder = (bids: LotBid[]): string | null => {
   const [top] = bids
     .filter((bid) => bid.removed_at == null)
@@ -66,8 +55,6 @@ const positionOf = (
   return "lost"
 }
 
-// ponytail: no pagination — a customer's lots are a few dozen in the MVP; add
-// limit/offset when Bid Saya needs it.
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, StoreGetMyBidsParamsType>,
   res: MedusaResponse<StoreMyBidsResponse>
@@ -103,9 +90,6 @@ export const GET = async (
     return res.json({ lots: [] })
   }
 
-  // One read for every lot (with its bids for the top bidder), then the shared
-  // batched mapper (categories, lot numbers). winner_customer_id is read for
-  // the position only; the mapper never emits it.
   const { data: rows } = await query.graph({
     entity: "lot",
     fields: [...STORE_LOT_FIELDS, "winner_customer_id"],

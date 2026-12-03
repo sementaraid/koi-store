@@ -100,7 +100,6 @@ medusaIntegrationTestRunner({
         (await api.get("/store/wallet", { headers: customerAuth })).data.balance
 
       it("401 for no token and for a customer token on all three routes", async () => {
-        // A customer token must not open the admin routes.
         expect(
           await statusOf(api.get("/admin/topup-requests", { headers: customerAuth }))
         ).toEqual(401)
@@ -109,12 +108,10 @@ medusaIntegrationTestRunner({
         ).toEqual(401)
         expect(await statusOf(reject(requestId, { reason: "no" }, customerAuth))).toEqual(401)
 
-        // No token at all.
         expect(await statusOf(api.get("/admin/topup-requests"))).toEqual(401)
         expect(await statusOf(approve(requestId, { bank_reference: "BCA-1" }, {}))).toEqual(401)
         expect(await statusOf(reject(requestId, { reason: "no" }, {}))).toEqual(401)
 
-        // A publishable key alone is not an admin identity either.
         const key = { "x-publishable-api-key": customerAuth["x-publishable-api-key"] }
         expect(await statusOf(api.get("/admin/topup-requests", { headers: key }))).toEqual(401)
         expect(
@@ -128,7 +125,6 @@ medusaIntegrationTestRunner({
           )
         ).toEqual(401)
 
-        // Nothing was decided by any refused call.
         const [row] = await walletService.listTopupRequests({ id: requestId })
         expect(row.status).toEqual("pending")
       })
@@ -212,7 +208,6 @@ medusaIntegrationTestRunner({
           created_by: adminId,
         })
 
-        // Exactly one ledger row, positive, tied to this request's wallet.
         const transactions = await walletService.listWalletTransactions({
           wallet_id: walletId,
         })
@@ -223,7 +218,6 @@ medusaIntegrationTestRunner({
           reference: "BCA-2026-11-14-001",
           created_by: adminId,
         })
-        // Balance is the sum of the ledger, not a stored number.
         expect(await balance()).toEqual(250_000)
 
         const [row] = await walletService.listTopupRequests({ id: requestId })
@@ -244,7 +238,6 @@ medusaIntegrationTestRunner({
         expect(await walletService.listWalletTransactions({ wallet_id: walletId })).toHaveLength(0)
         expect(await balance()).toEqual(0)
 
-        // The customer sees the reason through the store route (US-011 AC4).
         const mine = await api.get("/store/topup-requests", { headers: customerAuth })
         expect(mine.data.requests[0]).toMatchObject({
           status: "rejected",

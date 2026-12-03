@@ -3,10 +3,6 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 jest.setTimeout(60 * 1000)
 
-// US-002 AC1/AC3 end to end: the storefront's exact sequence (emailpass
-// register, then POST /store/customers with name, email, phone, password
-// already set on the identity) creates the customer, stores the phone, and the
-// customer.created event creates exactly one wallet (D-011).
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -51,7 +47,6 @@ medusaIntegrationTestRunner({
       expect(customer.email).toEqual(email)
       expect(customer.phone).toEqual("+6281234567890")
 
-      // Sign in with the same credentials (AC2's sign-in half).
       const login = await api.post(
         "/auth/customer/emailpass",
         { email, password: "Rahasia123!" },
@@ -60,7 +55,6 @@ medusaIntegrationTestRunner({
       expect(login.status).toEqual(200)
       expect(typeof login.data.token).toEqual("string")
 
-      // Wallet is created from customer.created; the event bus is async.
       for (let i = 0; i < 50 && !(await walletsOf(customer.id)).length; i++) {
         await new Promise((r) => setTimeout(r, 100))
       }

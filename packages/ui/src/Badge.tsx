@@ -2,18 +2,6 @@ import type { ComponentProps, ReactNode } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-/* koi badge: a flat status chip, not a control. 24 px high, 12 px bold text,
-   14 px icon, 4 px radius, 1 px edge, no shadow. Status is never colour alone:
-   the label is required, and every variant takes an `icon`.
-
-   - `signal`   live, outbid (solid red)
-   - `success`  highest bid, won, paid (solid green)
-   - `warning`  needs action (solid amber)
-   - `neutral`  everything else (grey surface)
-
-   The older names below stay so existing callers keep working. They are aliases
-   onto the four above (plus `muted` and `info`) and can be migrated screen by
-   screen. */
 
 const SIGNAL = "border-signal bg-signal text-signal-foreground"
 const SUCCESS = "border-success bg-success text-success-foreground"
@@ -29,7 +17,6 @@ const badgeVariants = cva(
         success: SUCCESS,
         warning: WARNING,
         neutral: NEUTRAL,
-        /* aliases */
         live: SIGNAL,
         urgent: SIGNAL,
         attention: WARNING,
@@ -43,9 +30,7 @@ const badgeVariants = cva(
 
 type BadgeProps = Omit<ComponentProps<"span">, "children"> &
   VariantProps<typeof badgeVariants> & {
-    /* the text label: required, so status never rests on colour or icon alone */
     children: ReactNode
-    /* optional leading icon, drawn at 14 px and hidden from screen readers */
     icon?: ReactNode
   }
 

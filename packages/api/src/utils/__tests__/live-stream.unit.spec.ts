@@ -10,7 +10,6 @@ describe("isLiveStreamUrl (US-046 T-046.1, D-061)", () => {
       "https://instagram.com/p/abc123",
       "https://www.instagram.com/live/abc123/",
       "https://m.instagram.com/stories/abc/123",
-      // Uppercase host is normalised.
       "https://WWW.YouTube.com/watch?v=abc",
     ]) {
       expect(isLiveStreamUrl(url)).toBe(true)

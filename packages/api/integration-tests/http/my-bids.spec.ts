@@ -14,10 +14,6 @@ import type { LotStatus } from "../../src/modules/auction/models/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-096 T-096.2 (AC4, AC5): `GET /store/my-bids`, the caller's own position on
-// each lot they hold a non-removed bid on. won/lost read the lot's saved
-// result; removed bids never count; no other customer's id or name; 401
-// without a customer token; optional `lot_id` filter.
 
 type HttpError = { response: { status: number } }
 const statusOf = (p: Promise<unknown>) =>
@@ -175,21 +171,17 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // A: highest on `highest`, outbid on `outbid`, winner of `won`, loser of
-    // `lost`, bidder on a cancelled lot, and only a removed bid on `removedOnly`.
     const scenario = async () => {
       const a = await customer("Ayu")
       const b = await customer("Bagus")
       const live = await auction("live")
       const closed = await auction("closed")
 
-      // B's removed 1.5 M must not beat A's 1.1 M.
       const highest = await lot(live.id, { current_price: 1_100_000 })
       await bid(highest, b.id, 1_000_000)
       await bid(highest, a.id, 1_100_000)
       await bid(highest, b.id, 1_500_000, true)
 
-      // A's removed 1.3 M must count neither for the position nor the amounts.
       const outbid = await lot(live.id, { current_price: 1_100_000 })
       await bid(outbid, a.id, 1_000_000)
       await bid(outbid, b.id, 1_100_000)
@@ -204,8 +196,6 @@ medusaIntegrationTestRunner({
       await bid(won, b.id, 1_100_000)
       await bid(won, a.id, 1_200_000)
 
-      // The saved winner is B even though A's row is higher: `lost` reads the
-      // saved result, never a recomputation from the bids.
       const lost = await lot(closed.id, {
         status: "won",
         current_price: 1_200_000,

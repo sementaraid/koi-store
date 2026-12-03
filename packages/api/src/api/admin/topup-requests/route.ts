@@ -5,11 +5,6 @@ import type {
 } from "@medusajs/framework/http"
 import type { AdminGetTopupRequestsParamsType } from "./validators"
 
-// US-012 T-012.1. Admin identity only (D-002, D-018): Medusa's /admin auth
-// rejects a customer token before this handler runs.
-// The customer is included because approving means matching the transfer
-// against the bank statement, which needs a name and an email. Nothing more
-// (no phone, no address) and never the screenshot (D-018).
 export type AdminTopupRequestCustomer = {
   id: string
   email: string | null
@@ -23,7 +18,6 @@ export type AdminTopupRequest = {
   status: "pending" | "approved" | "rejected"
   reason: string | null
   reviewed_by: string | null
-  // Omitted when the wallet has no linked customer yet.
   customer?: AdminTopupRequestCustomer
   created_at: string
   has_screenshot: boolean
@@ -57,7 +51,6 @@ export const toAdminTopupRequest = (r: Row): AdminTopupRequest => ({
   status: r.status,
   reason: r.reason ?? null,
   reviewed_by: r.reviewed_by ?? null,
-  // Omitted, not null, when there is no linked customer (admin-koi's type).
   ...(r.wallet?.customer
     ? {
         customer: {
@@ -72,7 +65,6 @@ export const toAdminTopupRequest = (r: Row): AdminTopupRequest => ({
   has_screenshot: !!r.screenshot_file_key,
 })
 
-// The field list every admin read uses, so one serializer serves both.
 export const ADMIN_TOPUP_REQUEST_FIELDS = [
   "id",
   "amount",
@@ -87,7 +79,6 @@ export const ADMIN_TOPUP_REQUEST_FIELDS = [
   "wallet.customer.last_name",
 ]
 
-// US-012: the admin queue. Newest first, optionally by status. Read-only.
 export const GET = async (
   req: AuthenticatedMedusaRequest<AdminGetTopupRequestsParamsType>,
   res: MedusaResponse<AdminTopupRequestsResponse>

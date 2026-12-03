@@ -10,18 +10,10 @@ import {
 
 export type PlaceBidWorkflowInput = {
   lot_id: string
-  // From req.auth_context.actor_id, never the body.
   customer_id: string
   amount: number
 }
 
-// US-042 T-042.1 (AC1–AC5, D-023): the guards, the bid row and the lot's new
-// current price, all or nothing. The per-lot lock serialises bids on the same
-// lot, so two equal bids cannot both read the same current price: the first
-// saves, the second re-reads it and is refused `bid_too_low` (AC3). No money
-// moves, so no wallet is locked. A bid inside the auction's extend window
-// pushes this lot's end_time (US-043). The outbid event (US-083) is not part of
-// this workflow yet.
 export const placeBidWorkflow = createWorkflow(
   "place-bid",
   function (input: PlaceBidWorkflowInput) {
@@ -30,7 +22,6 @@ export const placeBidWorkflow = createWorkflow(
       name: "place-bid-lock",
     })
 
-    // US-059 AC2 (D-047): a banned customer cannot bid. First, inside the lock.
     assertNotBannedStep({
       customer_id: input.customer_id,
       code: "banned_customer",
@@ -54,7 +45,6 @@ export const placeBidWorkflow = createWorkflow(
       }))
     )
 
-    // US-043: `lot` above is the pre-extend row; end_time comes from here.
     const end_time = extendLotEndTimeStep(
       transform({ biddable, bid }, ({ biddable, bid }) => ({
         lot_id: biddable.lot_id,

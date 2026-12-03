@@ -11,14 +11,10 @@ import {
 
 export type ApproveClaimWorkflowInput = {
   claim_id: string
-  // The admin user's id (req.auth_context.actor_id), never the body.
   admin_id: string
   reason: string
 }
 
-// US-055 T-055.1b (AC2, D-038): `disputed → approved`, the admin's final
-// decision. Lock → guard (404/409) → decide → release. No money and no ledger:
-// US-056 owns the payout. `approved_at` starts the farmer's 3-day clock.
 export const approveClaimWorkflow = createWorkflow(
   "approve-claim",
   function (input: ApproveClaimWorkflowInput) {

@@ -26,7 +26,6 @@ const customerJwt = (container: MedusaContainer, customerId: string) => {
   )
 }
 
-// 1x1 PNG.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
@@ -103,7 +102,6 @@ medusaIntegrationTestRunner({
         const before = await api.get("/store/wallet", { headers })
         expect(before.data.balance).toEqual(0)
 
-        // Any amount, no minimum (AC1): 1 rupiah is accepted.
         const response = await post(form({ amount: "1", file: png }))
         expect(response.status).toEqual(200)
         expect(response.data.request).toEqual({
@@ -111,7 +109,6 @@ medusaIntegrationTestRunner({
           amount: 1,
           status: "pending",
           reason: null,
-          // No URL or file key leaks to the customer (US-011 fix).
           has_screenshot: true,
           created_at: expect.any(String),
         })
@@ -158,7 +155,6 @@ medusaIntegrationTestRunner({
           )
         ).toEqual(400)
 
-        // Nothing was stored for any refused request.
         expect(await walletService.listTopupRequests({ wallet_id: walletId })).toHaveLength(0)
       })
 
@@ -190,7 +186,6 @@ medusaIntegrationTestRunner({
             [id, status, reason, walletId]
           )
         }
-        // Someone else's request must not show up.
         const [otherWallet] = await walletService.createWallets([{}])
         await walletService.createTopupRequests([
           { wallet_id: otherWallet.id, amount: 7, screenshot_file_key: "private-o.png" },
@@ -317,7 +312,6 @@ medusaIntegrationTestRunner({
         expect(JSON.stringify(list.data)).not.toContain(fileKey)
 
         expect(fileKey).toMatch(/^private-/)
-        // The local provider's private dir is outside the only served directory.
         const leaked = await api
           .get(`/static/${fileKey}`)
           .then((r: { status: number }) => r.status)

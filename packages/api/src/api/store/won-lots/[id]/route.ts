@@ -12,8 +12,6 @@ import {
   type StoreWonLotResponse,
 } from "../route"
 
-// US-051 T-051.6 / US-053 T-053.2: one of the caller's own won lots. Another
-// customer's lot is 404 (no existence leak), same as delivered/route.ts.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<StoreWonLotResponse>
@@ -46,7 +44,6 @@ export const GET = async (
     )
   }
 
-  // US-054 T-054.1b: claim window end + the caller's own claim on this lot.
   const extras = await readWonLotExtras(query, [row], customerId)
 
   res.json({

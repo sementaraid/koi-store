@@ -6,8 +6,6 @@ import {
   acceptClaimWorkflow,
   type AcceptClaimWorkflowInput,
 } from "../../../../../workflows/accept-claim"
-// Brings the `seller_context` request augmentation into this module's program
-// (the Koi apps type-check these routes through .mercur/routes.d.ts).
 import "../../../../../types/seller-context"
 
 export type ClaimDecisionRow = {
@@ -38,8 +36,6 @@ type ClaimRecord = {
   confirmed_at: Date | string | null
 }
 
-// D-018/D-042/D-052: the farmer's row carries the decision timestamps only.
-// Never the video key, a URL, a customer id or a phone.
 export const toClaimDecisionRow = (claim: ClaimRecord): ClaimDecisionRow => ({
   id: claim.id,
   lot_id: claim.lot_id,
@@ -61,11 +57,6 @@ export const toClaimDecisionRow = (claim: ClaimRecord): ClaimDecisionRow => ({
     : null,
 })
 
-// US-055 T-055.1a (AC1, D-038, D-054, D-055): the farmer accepts, straight to
-// `approved` with no admin step. Body-less, identity from `req.seller_context`
-// (D-003). 403 a farm that is not open; 404 another farm's or an unknown
-// claim; 409 `claim_already_decided` (Medusa rewrites the body, so the app
-// keys on the status).
 export const POST = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<VendorClaimDecisionResponse>

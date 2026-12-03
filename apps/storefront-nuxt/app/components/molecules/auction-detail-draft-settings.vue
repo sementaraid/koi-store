@@ -13,19 +13,14 @@ import {
   validateAuctionFields,
 } from '~/utils/auction-form'
 
-// Draft only (D-031): edit the schedule, fee category and delivery method.
-// Fees themselves are not editable; the backend recomputes them on each submit (D-032).
 const props = defineProps<{
   auction: AuctionDetail
   categories: FeeCategory[]
   categoriesError?: boolean
-  // Resolves with the auction carrying the saved fields.
   update: (input: UpdateDraftInput) => Promise<AuctionDetail>
 }>()
 const emit = defineEmits<{ saved: [auction: AuctionDetail]; stale: []; retryCategories: [] }>()
 
-// Seeded once: a lot mutation emits a new auction object but must not wipe
-// schedule edits the farmer has not saved yet.
 const fields = reactive<AuctionFields>({
   fee_category_id: props.auction.fee_category_id,
   start_at: jakartaInputValue(props.auction.start_at),

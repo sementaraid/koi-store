@@ -15,11 +15,6 @@ import { confirmLotPaymentWorkflow } from "../../src/workflows/confirm-lot-payme
 
 jest.setTimeout(120 * 1000)
 
-// US-051 T-051.6 / US-053 T-053.2 / US-108 (D-046, D-052, D-056, D-068): the
-// winner's own won-and-later lots, read only. Another customer's lot is absent and 404 by
-// id; an open lot is absent; no farmer contact (phone/bank/holder) and no
-// other customer field. `seller` carries only id and name, and
-// `has_shipping_address` reflects the caller's own default shipping address.
 
 type HttpError = { response: { status: number } }
 const statusOf = (p: Promise<unknown>) =>
@@ -32,8 +27,6 @@ const DAY = 24 * 60 * 60 * 1000
 const WINNER_PHONE = "+6281111222333"
 const SELLER_PHONE = "+6289999000111"
 const STREET = "Jl. Raya Bogor 1"
-// The farmer's payout account: none of it, masked or full, may reach the
-// winner (US-108 AC2, D-068). Distinct strings, so an id can't match them.
 const HOLDER = "Budi Santoso"
 const BANK = "Bank Uji Peternak"
 const ACCOUNT = "1234567890"
@@ -62,9 +55,6 @@ medusaIntegrationTestRunner({
     const auctions = () =>
       getContainer().resolve<AuctionModuleService>(AUCTION_MODULE)
 
-    // A seller with the private fields a leak would expose (D-052: phone must
-    // never reach the winner; US-051 T-051.1a: the payout account only masked).
-    // `withBank: false` leaves the farm without a payment_details row.
     const seller = async (withBank = true) => {
       const sellerModule = getContainer().resolve<{
         createSellers: (
@@ -95,8 +85,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // `withAddress` adds the default shipping address `has_shipping_address`
-    // reads (D-056): never selected here beyond that boolean.
     const customer = async (withAddress = false) => {
       const container = getContainer()
       const [row] = await container.resolve(Modules.CUSTOMER).createCustomers([
@@ -128,7 +116,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A lot in the given status. `closedOffsetMin` orders the list.
     const lot = async (
       status: LotStatus,
       winnerId: string | null,
@@ -206,34 +193,25 @@ medusaIntegrationTestRunner({
         status: "shipped",
         final_price: 1_500_000,
         closed_at: expect.any(String),
-        // D-072: nothing paid yet.
         paid_at: null,
-        // US-051 T-051.1a (D-058).
         pay_by: expect.any(String),
         tracking_number: "JNE12345",
-        // D-072: shipped, so the ship date is saved; not delivered yet.
         shipped_at: expect.any(String),
         delivered_at: null,
         auction: { id: expect.any(String), delivery_method: "courier" },
         product: { title: null, thumbnail: null },
-        // v5 BE-3: the lot's koi fields.
         variety: "Asagi",
         size_cm: 52,
-        // US-108 AC2 (D-068): no farmer bank field, masked or full.
         seller: { id: farm.id, name: farm.name },
-        // US-054 T-054.1b: shipped, so no window and no claim yet.
         claim_window_ends_at: null,
         claim: null,
-        // US-057 T-057.1: no rating yet.
         rating: null,
-        // US-109 T-109.1: no proof uploaded yet, and never a key or URL.
         proof: {
           status: "none",
           has_image: false,
           reason: null,
           uploaded_at: null,
         },
-        // US-110 T-110.1: no arrival proof yet, and never a key or URL.
         arrival_proof: { has_file: false, uploaded_at: null },
       })
       expect(new Date(shipped.pay_by).getTime()).toEqual(
@@ -289,7 +267,6 @@ medusaIntegrationTestRunner({
     it("returns paid_at: null for a lot marked paid before US-108, never a guessed date (AC4, D-072)", async () => {
       const farm = await seller()
       const winner = await customer()
-      // `paid` status from before US-108 saved a date: no paid_at column value.
       const lotId = await lot("paid", winner.id, 30, farm.id)
 
       const list = await api.get("/store/won-lots", { headers: winner.headers })
@@ -389,8 +366,6 @@ medusaIntegrationTestRunner({
       const byId = await api.get(`/store/won-lots/${lotId}`, {
         headers: winner.headers,
       })
-      // US-108 AC2 (D-068): no farmer bank field on the list or by id, masked
-      // or full.
       for (const forbidden of [
         "phone",
         "payment_details",
@@ -410,13 +385,10 @@ medusaIntegrationTestRunner({
         expect(JSON.stringify(res.data)).not.toContain(forbidden)
         expect(JSON.stringify(byId.data)).not.toContain(forbidden)
       }
-      // The farm name only; no other seller field.
       expect(res.data.lots[0].seller).toEqual({ id: farm.id, name: farm.name })
       expect(byId.data.lot.seller).toEqual({ id: farm.id, name: farm.name })
     })
 
-    // US-108 AC2 (D-068): the winner's farmer-bank reveal is gone. The route
-    // no longer exists, so it is 404 and writes no audit row.
     it("has no bank account reveal: 404 and no audit row", async () => {
       const farm = await seller()
       const winner = await customer()

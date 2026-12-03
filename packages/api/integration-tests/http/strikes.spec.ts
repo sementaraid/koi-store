@@ -21,9 +21,6 @@ import {
 
 jest.setTimeout(120 * 1000)
 
-// US-059 T-059.1a (AC1, AC2, AC3, AC4; D-003, D-037, D-041, D-042, D-045,
-// D-055, D-058): give/remove a strike, the 180-day window, the derived ban,
-// the admin rows' `active_strikes`/`banned`, no money and no PII.
 
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
@@ -118,8 +115,6 @@ medusaIntegrationTestRunner({
       admin = { authorization: `Bearer ${jwt(container, user.id, "user")}` }
     })
 
-    // A farmer as US-020 leaves one: customer + member + seller on one auth
-    // identity (D-003), so the seller resolves to the customer by member email.
     const registerFarm = async () => {
       const container = getContainer()
       const email = `strike-farm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -311,7 +306,6 @@ medusaIntegrationTestRunner({
         expect(lotless.status).toEqual(404)
         expect(lotless.data.message).toEqual("Lot tidak ditemukan.")
 
-        // A seller whose member email has no customer: 404, no partial row.
         const sellerModule = getContainer().resolve<{
           createSellers: (
             data: Record<string, unknown>[]
@@ -333,7 +327,6 @@ medusaIntegrationTestRunner({
         )
         expect(orphanRes.status).toEqual(404)
         expect(await moderation().listStrikes()).toHaveLength(0)
-        // Farm's own customer is still strikeable; nothing else was written.
         expect(farm.customer.id).toBeTruthy()
       })
 
@@ -581,7 +574,6 @@ medusaIntegrationTestRunner({
             expect(json).not.toContain(secret)
           }
         }
-        // Farm customer's own data never leaks either.
         expect(JSON.stringify(history.data)).not.toContain(farm.seller.email)
       })
     })
@@ -657,7 +649,6 @@ medusaIntegrationTestRunner({
           ).status
         ).toEqual(401)
 
-        // The refused calls left the row untouched.
         expect((await strikeById(created.data.strike.id)).removed_at).toBeNull()
       })
     })

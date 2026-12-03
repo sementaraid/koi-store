@@ -19,10 +19,6 @@ export type DeleteClaimVideoResult = {
   reason: string | null
 }
 
-// US-061 (AC1, D-018): delete a closed claim's private video 30 days after it
-// closed and mark the row; the claim row stays. Same lock key as the claim
-// decisions, so a decision and the cleanup can't interleave. The guard runs
-// under the lock, so a re-run skips. No money (D-058).
 export const deleteClaimVideoWorkflow = createWorkflow(
   "delete-claim-video",
   function (input: DeleteClaimVideoWorkflowInput) {

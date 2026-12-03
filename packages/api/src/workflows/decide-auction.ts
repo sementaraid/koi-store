@@ -9,10 +9,7 @@ import { chargeListingFeeStep, checkWalletBalanceStep } from "./steps/listing-fe
 
 export type ApproveAuctionWorkflowInput = {
   auction_id: string
-  // The admin user (req.auth_context.actor_id).
   admin_id: string
-  // US-032 AC3 (D-020): optional override for this one auction. The route
-  // only lets these through together with a reason.
   fee_override?: {
     listing_fee?: number
     join_fee?: number
@@ -20,14 +17,6 @@ export type ApproveAuctionWorkflowInput = {
   }
 }
 
-// US-032 T-032.1 + US-031 T-031.4 (AC5–AC7, D-020, D-033): one workflow
-// re-checks the saved payer's balance (a SUM of the ledger), moves
-// `pending_approval → scheduled` and records one `listing_fee` (−) at the final
-// fee (the override, else the fee recomputed at submit). The per-auction lock
-// stops two approvals; the per-wallet lock (same key as wallet adjustments)
-// stops a concurrent debit between the check and the charge. The charge is the
-// last mutation: if it fails, the status step compensates back to
-// `pending_approval`, so both are saved or neither (AC7).
 export const approveAuctionWorkflow = createWorkflow(
   "approve-auction",
   function (input: ApproveAuctionWorkflowInput) {
@@ -36,7 +25,6 @@ export const approveAuctionWorkflow = createWorkflow(
       name: "approve-auction-lock",
     })
 
-    // mvp-Q31 (b): refused before the balance check and the charge.
     const pending = getPendingAuctionStep({
       auction_id: input.auction_id,
       refuse_started: true,
@@ -108,9 +96,6 @@ export type RejectAuctionWorkflowInput = {
   reason: string
 }
 
-// US-032 T-032.4 (AC4, AC5, D-031, D-032): `pending_approval → draft` with the
-// reason the farmer reads; any fee override is cleared. Nothing was charged, so
-// nothing is refunded (US-031 AC8).
 export const rejectAuctionWorkflow = createWorkflow(
   "reject-auction",
   function (input: RejectAuctionWorkflowInput) {

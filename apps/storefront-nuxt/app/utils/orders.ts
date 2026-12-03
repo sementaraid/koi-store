@@ -25,8 +25,6 @@ type OrderStatus = { label: string; tone: string; tab: Exclude<OrderTab, 'all'> 
 
 const MUTED = 'bg-surface-soft text-subtle-foreground'
 
-// Label map follows apps/storefront-koi/src/lib/helpers/order-status.ts.
-// "Diproses" (paid, not packed yet) is listed under the Dikemas tab.
 export const orderStatus = (order: OrderStatusLike): OrderStatus => {
   const payment = order.payment_status ?? ''
   const fulfillment = order.fulfillment_status ?? ''

@@ -1,15 +1,12 @@
 import { z } from "@medusajs/framework/zod"
 import { StoreGetWalletParams } from "../../../../store/wallet/validators"
 
-// Same bounds as GET /store/wallet.
 export const AdminGetCustomerWalletParams = StoreGetWalletParams
 
 export type AdminGetCustomerWalletParamsType = z.infer<
   typeof AdminGetCustomerWalletParams
 >
 
-// US-013 AC1: signed whole rupiah (+ credits, − debits), never 0, capped where a
-// JS number stays exact. The reason is required and non-blank.
 export const AdminCreateWalletAdjustment = z.object({
   amount: z
     .number()

@@ -9,24 +9,7 @@ import { createProductsWorkflow } from "@mercurjs/core/workflows"
 import { AUCTION_MODULE } from "../modules/auction"
 import type AuctionModuleService from "../modules/auction/service"
 
-/*
- * Auction + lot seed — the rows `/lelang` and `/lelang/<id>`
- * need. `seed-koi.ts` deliberately seeds none (see its
- * header), so this runs after it and only needs what that seed leaves behind:
- * sellers, a fee category and the Indonesia region.
- *
- * Direct module writes, like the rest of seed-koi.ts: an auction is a job-time
- * state here, not a fee-bearing action, so no wallet is touched and no
- * workflow's guards apply. Products still go through the product workflow so
- * their links, sales channel and category joins stay consistent.
- *
- * Idempotent: a re-run replaces the auction this seeder owns (found through
- * its own products, see below) instead of adding a second copy.
- */
 
-// Demo live link (D-061 / US-106 AC3): a real URL the lot page can render as
-// the farmer's outbound "Tonton siaran farm" link. The video id is a
-// placeholder; isLiveStreamUrl() only checks the https YouTube/Instagram shape.
 const DEMO_LIVE_STREAM_URL = "https://www.youtube.com/live/abc123"
 const COUNTRY = "id"
 const CURRENCY = "idr"
@@ -48,7 +31,6 @@ type LotPlan = {
   ob: number
   kb: number
   photo: string
-  /** Minutes from now; negative = already ended. */
   endsInMinutes: number
   koi: LotKoiFields
   bids: { amount: number }[]
@@ -137,8 +119,6 @@ const LOTS: LotPlan[] = [
   },
 ]
 
-// Deterministic product handle: this is the seeder's ownership marker.
-// `product.handle` is unique, and only this script creates `seed-lelang-*`.
 const productHandle = (suffix: string) =>
   `seed-lelang-${suffix.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
 
@@ -151,14 +131,6 @@ export default async function seedLots({ container }: { container: MedusaContain
   const auctionService = container.resolve<AuctionModuleService>(AUCTION_MODULE)
   const productService = container.resolve(Modules.PRODUCT)
 
-  // Replace this seeder's own data (not anyone else's): its four products (by
-  // their deterministic handle), the auction their lots belong to, those lots
-  // and their bids. Re-running refreshes end times, photos and the demo live
-  // link instead of leaving yesterday's expired copy behind.
-  //
-  // Marker: the auction row has no title/slug column, and `live_stream_url` is
-  // a URL (D-061), not a marker. The products this seeder creates are unique
-  // and stable, so the previous auction is found through their lots.
   const { data: seededProducts } = await query.graph({
     entity: "product",
     fields: ["id"],
@@ -178,8 +150,6 @@ export default async function seedLots({ container }: { container: MedusaContain
   ) as { auction_id: string }[]
   const auctionIds = [...new Set(oldLots.map((lot) => lot.auction_id))]
 
-  // Re-read the whole auction, so every lot and bid is removed even if one of
-  // the products above was deleted by hand.
   const oldAuctions = (
     auctionIds.length
       ? (
@@ -205,7 +175,6 @@ export default async function seedLots({ container }: { container: MedusaContain
     logger.info(`Replaced earlier seeded auction ${auctionIds.join(", ")}.`)
   }
 
-  // The first farm in seed-koi.ts's list; its email is derived from the name.
   const { data: sellers } = await query.graph({
     entity: "seller",
     fields: ["id"],
@@ -274,7 +243,6 @@ export default async function seedLots({ container }: { container: MedusaContain
 
   logger.info(`Seeding auction and ${LOTS.length} lots...`)
   const now = new Date()
-  // Longer than any lot, so no lot outlives its auction.
   const endAt = minutesFromNow(60 * 24 * 8)
 
   const [auction] = await auctionService.createAuctions([
@@ -330,8 +298,6 @@ export default async function seedLots({ container }: { container: MedusaContain
   )
   if (bids.length) await auctionService.createBids(bids)
 
-  // Bidding requires a paid participant (workflows/steps/bid.ts), so seed one
-  // per distinct bidder. Skip anyone already joined, so a re-run is safe.
   const bidderIds = [...new Set(bids.map((bid) => bid.customer_id))]
   const joined = new Set(
     (

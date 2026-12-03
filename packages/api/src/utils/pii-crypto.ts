@@ -5,18 +5,6 @@ import {
   randomBytes,
 } from "node:crypto"
 
-// US-092 T-092.1 (D-043): column-level encryption for the PII columns we own —
-// seller phone, payment details (account number, holder name, iban,
-// routing_number), the farm custom field ktp_nik, and customer phone.
-//
-// AES-256-GCM with a random 12-byte IV per value. Envelope:
-//   enc:v1:<key id>:<iv>:<tag>:<ciphertext>   (base64url parts)
-// The version and key id are what make a later key rotation possible without
-// re-encrypting in one shot: a value says which key made it. Rotating keys is
-// out of scope for this task.
-//
-// The key comes from `PII_ENCRYPTION_KEY` (base64, 32 bytes), never from the
-// database or the repo (AC6). Nothing here logs the key or the plaintext.
 const ENVELOPE_PREFIX = "enc:v1:"
 const IV_BYTES = 12
 const KEY_BYTES = 32
@@ -48,8 +36,6 @@ export const isPiiEncrypted = (value: unknown): value is string =>
 const blank = (value: string | null | undefined) =>
   value === null || value === undefined || value.trim() === ""
 
-// Idempotent: a value already carrying the envelope is returned untouched, so
-// re-running a write (or the T-092.6 migration) never double-encrypts.
 export const encryptPii = (value: string | null | undefined): string | null => {
   if (blank(value)) return null
   const plaintext = value as string
@@ -71,9 +57,6 @@ export const encryptPii = (value: string | null | undefined): string | null => {
   ].join(":")
 }
 
-// A value that is not in the envelope (a pre-migration plaintext row, or a
-// field that never held PII) passes through unchanged, so mixed data works
-// while T-092.6 migrates. A wrong or missing key makes GCM's tag check throw.
 export const decryptPii = (value: string | null | undefined): string | null => {
   if (blank(value)) return null
   const stored = value as string
@@ -101,8 +84,6 @@ export const decryptPii = (value: string | null | undefined): string | null => {
   ]).toString("utf8")
 }
 
-// Field names that carry PII in a response or a registration body. Kept here so
-// the write path, the response decryptor and the T-092.6 migration agree.
 export const PII_FIELDS = [
   "phone",
   "ktp_nik",
@@ -119,7 +100,6 @@ const isPlainObject = (value: object) => {
   return proto === Object.prototype || proto === null
 }
 
-// Deep copy with every PII-named string decrypted (identity for non-envelopes).
 const transform = (
   value: unknown,
   fn: (value: string) => string | null

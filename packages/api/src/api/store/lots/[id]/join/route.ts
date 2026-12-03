@@ -12,13 +12,9 @@ export type StoreJoinLotResponse = {
 
 export type StoreJoinLotStateResponse = {
   joined: boolean
-  // The final fee: the override when set (D-032). Rp0 is a valid fee.
   join_fee: number
 }
 
-// Store routes allow anonymous callers by default (medusa's store auth is
-// `allowUnauthenticated`). Joining needs a customer identity, so the handler
-// refuses one without `auth_context`.
 const requireCustomer = (req: AuthenticatedMedusaRequest): string => {
   const id = req.auth_context?.actor_id
   if (!id) {
@@ -27,19 +23,11 @@ const requireCustomer = (req: AuthenticatedMedusaRequest): string => {
   return id
 }
 
-// US-111 T-111.1 AC1 (D-070, D-080): join one lot, paying that lot's join fee
-// in the same workflow. Identity is the customer token, never the body.
-// 400 `insufficient_balance` (top-up prompt); 403 `own_auction`; 404 unknown
-// lot; 409 `lot_not_joinable`, `auction_not_joinable` or `already_joined`
-// (also refused when a pre-US-111 auction-wide join already grants access,
-// D-080, so nobody pays twice). Medusa's error handler rewrites a 409 body's
-// code to `invalid_state_error`, so the Koi apps key on the status.
 export const POST = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<StoreJoinLotResponse>
 ) => {
   const customerId = requireCustomer(req)
-  // Strict empty body: a client can't send an amount or a customer id.
   if (Object.keys((req.body as Record<string, unknown>) ?? {}).length) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -62,10 +50,6 @@ export const POST = async (
   })
 }
 
-// Read-only: whether the caller has joined this lot, and the fee the join
-// would charge. A pre-US-111 auction-wide join counts as joined for every lot
-// of that auction (D-080). No wallet creates nothing (D-011); the balance is
-// GET /store/wallet.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<StoreJoinLotStateResponse>

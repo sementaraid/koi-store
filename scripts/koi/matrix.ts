@@ -1,27 +1,12 @@
-/**
- * The command x environment matrix (plan R6, D-083). This is the only place
- * that decides what may run where; scripts/koi.ts enforces it before anything
- * runs.
- */
 
 export const ENVIRONMENTS = ["local", "staging", "production"] as const
 export type Environment = (typeof ENVIRONMENTS)[number]
 
-/**
- * - `no`: refused before anything runs.
- * - `yes`: runs without asking.
- * - `confirm`: asks yes/no first; `--yes` answers it.
- * - `type-to-confirm`: the user types the environment name. `--yes` answers it
- *   only when no terminal is attached (CI).
- * - `backup-then-confirm`: the command backs up first, then asks like `confirm`.
- */
 export type Cell = "no" | "yes" | "confirm" | "type-to-confirm" | "backup-then-confirm"
 
 export type CommandSpec = {
   summary: string
-  /** The story that builds the command, named while it is not built yet. */
   story: string
-  /** The story that builds the `--docker` runtime. Absent: no `--docker`. */
   dockerStory?: string
   cells: Record<Environment, Cell>
 }
@@ -57,7 +42,6 @@ export const MATRIX = {
   "db:copy": {
     summary: "Copy production data to staging",
     story: "US-118",
-    // Overwrites staging's database, so it asks first (US-118 AC1, plan R6).
     cells: { local: "no", staging: "confirm", production: "no" },
   },
   mobile: {

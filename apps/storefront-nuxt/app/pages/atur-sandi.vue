@@ -7,7 +7,6 @@ useSeoMeta({ title: `Atur kata sandi · ${SITE_NAME}`, robots: 'noindex, nofollo
 const route = useRoute()
 const sdk = useSdk()
 
-// The reset token only comes from the emailed link; never trust it beyond use as a bearer.
 const resetToken = computed(() => {
   const value = route.query.token
   return typeof value === 'string' ? value.trim() : ''
@@ -43,7 +42,6 @@ const submit = async () => {
     } as never)
     done.value = true
   } catch (error) {
-    // authErrorMessage maps 401 to "wrong password", which is misleading here.
     failure.value =
       error instanceof TypeError
         ? authErrorMessage(error, '')

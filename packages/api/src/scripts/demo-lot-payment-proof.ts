@@ -13,19 +13,6 @@ import {
 import { toWonLotPaymentProof } from "../api/store/won-lots/route"
 import { submitLotPaymentProofWorkflow } from "../workflows/submit-lot-payment-proof"
 
-/*
- * Owner-approved demo data (2026-11-26). Puts ONE real, private transfer proof
- * on Agus's already-won demo lot so the admin "Pembayaran pemenang" queue and
- * the winner's proof states can be tried in the UI.
- *
- * Upload goes through `submitLotPaymentProofWorkflow`, the same path the store
- * route uses: `uploadFilesStep` with `access: "private"`, then the lot fields.
- * The lot status stays `won`; nothing is rejected or confirmed here.
- *
- * Idempotent: a lot that already carries a proof is left untouched.
- *
- * Run: bun x medusa exec ./src/scripts/demo-lot-payment-proof.ts
- */
 
 const LOT_ID = "lot_01M7YRQP9JQG8D528874DNTXC5"
 const WINNER_EMAIL = "agus@koi.dev"
@@ -43,7 +30,6 @@ type LotRow = {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
-// CRC32 (PNG chunks), table built once. No dependency needed for one image.
 const CRC_TABLE = (() => {
   const table = new Int32Array(256)
   for (let n = 0; n < 256; n++) {
@@ -73,8 +59,6 @@ const chunk = (type: string, data: Buffer): Buffer => {
   return Buffer.concat([length, typeBuf, data, crc])
 }
 
-// A real 480x270 RGB PNG: paper background, blue header band, red disc, dark
-// footer bar. Viewable in any browser; the admin route streams these bytes.
 export const createProofPng = (width = 480, height = 270): Buffer => {
   const stride = width * 3 + 1
   const raw = Buffer.alloc(height * stride)
@@ -168,8 +152,6 @@ export default async function demoLotPaymentProof({ container }: ExecArgs) {
       `has_file_key=${!!lot.payment_proof_file_key}`
   )
 
-  // Guard before any write: only a `won` lot accepts a proof, and only when it
-  // has none. Anything else is reported and left untouched.
   if (lot.status !== "won") {
     logger.warn(
       `Lot is '${lot.status}', not 'won'. Nothing written. Stopping.`
@@ -235,8 +217,6 @@ export default async function demoLotPaymentProof({ container }: ExecArgs) {
       summary(updated, updated.payment_proof_file_key?.length ?? 0)
   )
 
-  // Read-only verification: the same fields and converter the admin queue
-  // route uses, plus the private bytes through the File Module.
   const after = await readLot(container)
   if (!after) {
     throw new Error(`Lot ${LOT_ID} disappeared after the upload`)

@@ -14,15 +14,11 @@ import { SCREENSHOT_MAX_BYTES } from "../../src/api/store/topup-requests/validat
 
 jest.setTimeout(120 * 1000)
 
-// US-109 T-109.1 (AC1–AC3, D-077, D-018): the winner uploads one private
-// transfer proof on a `won` lot; the admin confirms or rejects it with a
-// written reason; a rejection alone gives no strike and the winner may resubmit.
 
 const DAY = 24 * 60 * 60 * 1000
 const OB = 1_000_000
 const FINAL = 1_500_000
 
-// 1x1 PNG.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
@@ -218,7 +214,6 @@ medusaIntegrationTestRunner({
       expect(row.payment_proof_file_key).toMatch(/^private-/)
       expect(row.payment_proof_uploaded_at).toBeTruthy()
 
-      // The private key never reaches the winner (D-018).
       const key = row.payment_proof_file_key as string
       expect(JSON.stringify(res.data)).not.toContain(key)
       expect(JSON.stringify(res.data)).not.toContain("private-")
@@ -234,7 +229,6 @@ medusaIntegrationTestRunner({
       expect(JSON.stringify(detail.data)).not.toContain(key)
       expect(JSON.stringify(detail.data)).not.toContain("private-")
 
-      // Stored as a real private file, readable only through the File Module.
       const bytes = await getContainer()
         .resolve(Modules.FILE)
         .getAsBuffer(key)
@@ -302,7 +296,6 @@ medusaIntegrationTestRunner({
       const lotId = await lot("won", winner.id)
       expect((await upload(lotId, winner.headers)).status).toEqual(201)
 
-      // Blank and missing reasons are refused.
       expect((await failure(reject(lotId, "   "))).status).toEqual(400)
       expect((await failure(reject(lotId, undefined))).status).toEqual(400)
       expect((await stored(lotId)).payment_proof_status).toEqual("pending")
@@ -316,10 +309,8 @@ medusaIntegrationTestRunner({
         uploaded_at: expect.any(String),
       })
 
-      // A rejection alone never gives a strike (AC3).
       expect(await moderation().listStrikes({ lot_id: lotId })).toHaveLength(0)
 
-      // No second rejection while nothing is pending.
       expect((await failure(reject(lotId, "Lagi."))).status).toEqual(409)
 
       const detail = await storeLot(lotId, winner.headers)

@@ -7,8 +7,6 @@ import type { AdminRevealFarmPiiType, FarmPiiField } from "../../validators"
 
 export type AdminRevealFarmPiiResponse = { field: FarmPiiField; value: string | null }
 
-// US-092 T-092.5 (D-042): one full PII value of one farm, logged with who,
-// when, record and field. Admin token only (Medusa's /admin default auth).
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminRevealFarmPiiType>,
   res: MedusaResponse<AdminRevealFarmPiiResponse>

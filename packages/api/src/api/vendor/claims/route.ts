@@ -7,26 +7,17 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { assertSellerNotTerminated } from "../../../workflows/steps/sold-lot"
 import type { VendorGetClaimsParamsType } from "./validators"
 import { readVendorClaimStatus } from "./validators"
-// Brings the `seller_context` request augmentation into this module's program.
-// The Koi apps type-check these routes through `.mercur/routes.d.ts`, whose
-// import graph would otherwise never reach `src/types/`.
 import "../../../types/seller-context"
 
-// US-054 T-054.1b (AC3, D-018, D-042, D-045, D-052, D-054): the farmer's claim
-// queue. The row carries `has_video`, never the file key or a URL; the winner
-// is a name only (no phone, address or customer id); the product is title and
-// thumbnail only.
 export type ClaimListRow = {
   id: string
   lot_id: string
   status: string
   remedy: string
-  // The claim row's created_at (no separate column).
   opened_at: string
   has_video: boolean
   winner: { name: string }
   product: { title: string | null; thumbnail: string | null }
-  // US-056: the two resolution timestamps, ISO or null.
   resolved_at: string | null
   confirmed_at: string | null
 }
@@ -46,11 +37,9 @@ type ClaimRecord = {
   created_at: Date | string
   resolved_at: Date | string | null
   confirmed_at: Date | string | null
-  // US-061: null while the private video is still stored.
   video_deleted_at: Date | string | null
 }
 
-// D-042/D-052: name only. `phone`, `email` and the id are never selected.
 export const winnersById = async (
   scope: MedusaContainer,
   ids: string[]
@@ -75,9 +64,6 @@ export const winnersById = async (
   return byId
 }
 
-// One query for the page's lots, one for their winners. The claim stores
-// `lot_id` as a soft reference, so this is how product, seller and winner are
-// reached without a link (CLAUDE.md §9).
 type LotInfo = {
   winner_customer_id?: string | null
   product?: { title?: string | null; thumbnail?: string | null } | null
@@ -122,7 +108,6 @@ export const toClaimListRows = (
       status: claim.status,
       remedy: claim.remedy,
       opened_at: new Date(claim.created_at).toISOString(),
-      // US-061 (AC1): false once the cleanup job deleted the private file.
       has_video: claim.video_deleted_at === null,
       winner: (winnerId && winners.get(winnerId)) || { name: "" },
       product: {
@@ -138,9 +123,6 @@ export const toClaimListRows = (
     }
   })
 
-// AC3: the claim appears in the Farmer area. Scoped to
-// `req.seller_context.seller_id` (D-003). Read only: ownership + not
-// `terminated` (D-054), not the open-step gate. Newest first.
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, VendorGetClaimsParamsType>,
   res: MedusaResponse<VendorClaimsResponse>
@@ -148,8 +130,6 @@ export const GET = async (
   const sellerId = req.seller_context!.seller_id
   await assertSellerNotTerminated(req.scope, sellerId)
 
-  // Captured by the global middleware before Mercur's own query validator
-  // (validators.ts). The route's validatedQuery has no `status`.
   const status = readVendorClaimStatus(req)
   const { limit = 20, offset = 0 } = req.validatedQuery
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)

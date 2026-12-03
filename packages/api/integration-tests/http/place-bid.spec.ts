@@ -13,7 +13,6 @@ import { updatePlatformSettingsWorkflow } from "../../src/workflows/update-platf
 
 jest.setTimeout(120 * 1000)
 
-// US-043 T-043.1: the real extend step, then a failure, so its compensation runs.
 const failAfterExtendStep = createStep("qa-fail-after-extend", async () => {
   throw new Error("qa: simulated failure after extendLotEndTimeStep")
 })
@@ -25,8 +24,6 @@ const extendThenFailWorkflow = createWorkflow(
   }
 )
 
-// US-042 T-042.1/T-042.2 (AC1–AC5, D-023, D-047): placing a bid — the guards,
-// the row lock, the first-bid-equals-OB rule, and the saved bid. No money moves.
 
 const DAY = 24 * 60 * 60 * 1000
 const MIN = 60 * 1000
@@ -133,8 +130,6 @@ medusaIntegrationTestRunner({
       ])
     }
 
-    // A joined customer with a live auction and one open lot at OB 1,000,000,
-    // KB 100,000.
     const ready = async () => {
       const bidder = await customer()
       const event = await auction()
@@ -179,7 +174,6 @@ medusaIntegrationTestRunner({
         amount: 1_000_000,
         source: "web",
       })
-      // Server timestamp, not one the client sent.
       expect(new Date(rows[0].created_at).getTime()).toBeGreaterThan(
         Date.now() - 60 * 1000
       )
@@ -191,18 +185,13 @@ medusaIntegrationTestRunner({
 
       const res = await failure(place(bidder.auth, seeded.id, 999_999))
       expect(res.status).toEqual(400)
-      // The whole body: extra fields survive because the route re-emits them
-      // (Medusa's own 400 body has no room for `current_price`).
       expect(res.data).toEqual({
         type: "invalid_data",
         code: "bid_too_low",
         message: "Bid minimal Rp1.000.000.",
         current_price: 1_000_000,
-        // No bid yet: the minimum is OB.
         minimum: 1_000_000,
       })
-      // AC3 (owner decision 2026-11-16): the body names the CURRENT price, not
-      // the minimum. No bid yet, so the current price is still OB.
       expect(res.data.current_price).toEqual(1_000_000)
       expect(await bidsOf(seeded.id)).toHaveLength(0)
       expect((await auctions().retrieveLot(seeded.id)).current_price).toEqual(1_000_000)
@@ -214,14 +203,11 @@ medusaIntegrationTestRunner({
 
       const low = await failure(place(bidder.auth, seeded.id, 1_099_999))
       expect(low.status).toEqual(400)
-      // AC3 (owner decision 2026-11-16): the body names the CURRENT price, not
-      // the minimum the message names.
       expect(low.data).toEqual({
         type: "invalid_data",
         code: "bid_too_low",
         message: "Bid minimal Rp1.100.000. Harga sekarang Rp1.000.000.",
         current_price: 1_000_000,
-        // After a bid: current 1,000,000 + KB 100,000.
         minimum: 1_100_000,
       })
       expect(await bidsOf(seeded.id)).toHaveLength(1)
@@ -330,7 +316,6 @@ medusaIntegrationTestRunner({
       const endOf = async (lotId: string) =>
         new Date((await auctions().retrieveLot(lotId)).end_time).getTime()
 
-      // A joined bidder and a live lot ending `endsIn` ms from now.
       const lateLot = async (endsIn: number, window = 5) => {
         const bidder = await customer()
         const event = await auction({ extend_window_minutes: window })
@@ -347,7 +332,6 @@ medusaIntegrationTestRunner({
         const expected = Date.parse(res.data.bid.created_at) + 5 * MIN
         expect(Math.abs((await endOf(seeded.id)) - expected)).toBeLessThanOrEqual(1000)
         expect(Date.parse(res.data.end_time)).toEqual(await endOf(seeded.id))
-        // AC3: only the lot; the auction's end_at stays.
         expect((await auctions().retrieveAuction(event.id)).end_at).toEqual(event.end_at)
       })
 
@@ -398,7 +382,6 @@ medusaIntegrationTestRunner({
       })
 
       it("refuses a bid after end_time with 409, writing nothing (AC4)", async () => {
-        // Auction still live, lot still open: the close job hasn't run yet.
         const { bidder, lot: seeded } = await lateLot(-1000)
         const before = await endOf(seeded.id)
 

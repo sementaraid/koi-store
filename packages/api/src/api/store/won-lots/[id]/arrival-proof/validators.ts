@@ -8,9 +8,6 @@ import {
   SCREENSHOT_MIME_TYPES,
 } from "../../../topup-requests/validators"
 
-// US-110 T-110.1 (AC2): one "arrived healthy" file. An image follows the
-// top-up proof rule (JPEG/PNG/WebP, 5 MB); a video follows the claim video rule
-// (MP4/WebM/QuickTime, 100 MB, US-054).
 export const ARRIVAL_PROOF_IMAGE_MIME_TYPES = SCREENSHOT_MIME_TYPES
 export const ARRIVAL_PROOF_VIDEO_MIME_TYPES = CLAIM_VIDEO_MIME_TYPES
 export const ARRIVAL_PROOF_MIME_TYPES = [

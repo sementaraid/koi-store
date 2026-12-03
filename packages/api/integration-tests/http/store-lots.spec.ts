@@ -14,10 +14,6 @@ import { maskBidder } from "../../src/utils/mask"
 
 jest.setTimeout(120 * 1000)
 
-// US-040 T-040.1 (D-046, D-050): the public store lot reads. Scheduled, live
-// and closed auctions' lots are public; draft, pending_approval and cancelled
-// auctions never are. A closed lot shows final_price and sold, never a winner.
-// A cancelled lot stays visible with null prices.
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -53,7 +49,6 @@ medusaIntegrationTestRunner({
       return result[0]
     }
 
-    // A seller with the private fields a leak would expose.
     const createSeller = async () => {
       const sellerModule = getContainer().resolve<{
         createSellers: (data: Record<string, unknown>[]) => Promise<
@@ -71,7 +66,6 @@ medusaIntegrationTestRunner({
       return seller
     }
 
-    // A product per lot: title, description and photos live there.
     const createLotProduct = async (suffix: string) => {
       const [product] = await getContainer()
         .resolve(Modules.PRODUCT)
@@ -94,7 +88,6 @@ medusaIntegrationTestRunner({
       winner_customer_id?: string | null
       cancel_reason?: string | null
       end_offset_ms?: number
-      // US-105 (D-081): omitted means a lot from before the story (all null).
       variety?: string | null
       size_cm?: number | null
       age?: string | null
@@ -149,7 +142,6 @@ medusaIntegrationTestRunner({
           final_price: lot.final_price ?? null,
           winner_customer_id: lot.winner_customer_id ?? null,
           cancel_reason: lot.cancel_reason ?? null,
-          // US-105 (D-081).
           variety: lot.variety ?? null,
           size_cm: lot.size_cm ?? null,
           age: lot.age ?? null,
@@ -178,9 +170,6 @@ medusaIntegrationTestRunner({
       return row as { id: string; first_name: string }
     }
 
-    // A customer token plus the publishable key. The store auth middleware is
-    // `allowUnauthenticated`, so this is how a "signed-in viewer" reaches the
-    // otherwise public list.
     const customerAuth = (customerId: string) => {
       const { http } = getContainer().resolve(
         ContainerRegistrationKeys.CONFIG_MODULE
@@ -207,8 +196,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // US-044 (D-051): the same order the route promises, so a same-timestamp
-    // tie does not make the spec flaky.
     const newestFirst = <T extends { id: string; created_at: string | Date }>(
       rows: T[]
     ) =>
@@ -298,7 +285,6 @@ medusaIntegrationTestRunner({
         headers: storeHeaders,
       })
       expect(res.status).toEqual(200)
-      // end_time DESC: the later end first.
       expect(res.data.lots.map((l: { id: string }) => l.id)).toEqual([
         unsold.lots[0].id,
         won.lots[0].id,
@@ -473,8 +459,6 @@ medusaIntegrationTestRunner({
         lots: [{}],
       })
 
-      // limit=100: the suite's earlier tests leave enough live lots that the
-      // default 20 can cut these two off.
       const res = await api.get("/store/lots?limit=100", {
         headers: storeHeaders,
       })
@@ -520,7 +504,6 @@ medusaIntegrationTestRunner({
       expect(json).toContain(seller.handle)
     })
 
-    // US-044 (D-051): masked bid history.
     it("returns masked bids newest first on an open lot (AC1, AC2)", async () => {
       const seller = await createSeller()
       const category = await createCategory("h")
@@ -548,7 +531,6 @@ medusaIntegrationTestRunner({
           created_at: new Date(bid.created_at).toISOString(),
         }))
       )
-      // The same bidder shows the same mask on every row.
       expect(one.data.lot.bids[0].bidder).toEqual(
         one.data.lot.bids[2].bidder
       )
@@ -671,7 +653,6 @@ medusaIntegrationTestRunner({
       const siti = await createCustomer("Siti", "Rahma")
       await addBid(lotId, budi.id, 1_900_000)
       await addBid(lotId, siti.id, 2_000_000)
-      // The winner is the top bidder (D-051 supersedes D-046 in part).
       const [saved] = await auctions().updateLots([
         { id: lotId, winner_customer_id: siti.id },
       ])
@@ -703,12 +684,10 @@ medusaIntegrationTestRunner({
       expect(saved.winner_customer_id).toEqual(siti.id)
     })
 
-    // US-096 T-096.1 (AC1, AC3).
     it("numbers lots 1..N per auction by created_at then id, stable across calls and pages, cancelled lot keeps its number (US-096 AC1)", async () => {
       const seller = await createSeller()
       const category = await createCategory("n")
       const first = await seed({ status: "live", seller, category, lots: [{}] })
-      // One lot per call, a few ms apart, so created_at orders them.
       const later: { id: string }[] = []
       for (const status of ["cancelled", "open"] as LotStatus[]) {
         await new Promise((resolve) => setTimeout(resolve, 5))
@@ -728,7 +707,6 @@ medusaIntegrationTestRunner({
         ])
         later.push(lot)
       }
-      // A second auction numbers from 1 again.
       const other = await seed({
         status: "live",
         seller,
@@ -763,7 +741,6 @@ medusaIntegrationTestRunner({
       expect([...other.lots.map((lot) => a.get(lot.id))].sort()).toEqual([1, 2])
       expect([...b.entries()]).toEqual([...a.entries()])
 
-      // One row per page: the number comes from the auction, not the page.
       for (let offset = 0; offset < a.size; offset++) {
         const page = await api.get(`/store/lots?limit=1&offset=${offset}`, {
           headers: storeHeaders,
@@ -772,7 +749,6 @@ medusaIntegrationTestRunner({
         expect(lot.lot_number).toEqual(a.get(lot.id))
       }
 
-      // The cancelled lot (D-050) keeps its number on the detail route too.
       for (const lot of [first.lots[0], ...later]) {
         const one = await api.get(`/store/lots/${lot.id}`, {
           headers: storeHeaders,
@@ -827,10 +803,6 @@ medusaIntegrationTestRunner({
       }
     })
 
-    // US-105 AC4 (D-081): the store reads carry the koi's fields; a lot from
-    // before the story (AC6) answers with nulls and D-081's no-certificate
-    // label when it does carry `has_certificate: false`. One seed, so the
-    // filter assertions below cannot see another test's lots.
     it("returns and filters the koi fields (AC4)", async () => {
       const seller = await createSeller()
       const category = await createCategory("koi")
@@ -839,7 +811,6 @@ medusaIntegrationTestRunner({
         seller,
         category,
         lots: [
-          // full
           {
             variety: "Sanke",
             size_cm: 62,
@@ -851,14 +822,12 @@ medusaIntegrationTestRunner({
             breeder_notes: "Badan tebal, pola stabil.",
             video_url: "https://youtu.be/abc123",
           },
-          // no certificate
           {
             variety: "Kohaku",
             size_cm: 40,
             has_certificate: false,
             video_url: "https://youtu.be/aaa111",
           },
-          // a lot from before the story: every koi field null
           {},
           { variety: "Showa", size_cm: 60, has_certificate: false },
           {
@@ -881,7 +850,6 @@ medusaIntegrationTestRunner({
         breeder_notes: "Badan tebal, pola stabil.",
         video_url: "https://youtu.be/abc123",
       }
-      // limit=100: earlier tests leave live lots in the same feed.
       const get = (query = "") =>
         api.get(`/store/lots?limit=100&${query}`, { headers: storeHeaders })
       const ids = (lots: { id: string }[]) => new Set(lots.map((lot) => lot.id))
@@ -896,7 +864,6 @@ medusaIntegrationTestRunner({
         has_certificate: false,
         certificate_issuer: "Tidak ada (koi lokal)",
       })
-      // AC6: no values, no invented ones, and still listed.
       expect(byId.get(old)).toMatchObject({
         variety: null,
         size_cm: null,
@@ -913,7 +880,6 @@ medusaIntegrationTestRunner({
       })
       expect(one.data.lot).toMatchObject(fields)
 
-      // Several varieties in one request, and one on its own.
       const both = await get("variety=Kohaku&variety=Showa")
       expect(both.status).toEqual(200)
       expect(ids(both.data.lots)).toEqual(new Set([noCert, showa]))
@@ -930,17 +896,12 @@ medusaIntegrationTestRunner({
       const withVideo = await get("has_video=true")
       expect(ids(withVideo.data.lots)).toEqual(new Set([full, noCert, bekko]))
 
-      // Combined: one variety, a video, a size range.
       const combined = await get("variety=Kohaku&has_video=true&size_min=35")
       expect(ids(combined.data.lots)).toEqual(new Set([noCert]))
 
-      // A value outside D-081's list is refused, not silently ignored.
       expect(await statusOf(get("variety=Koi"))).toEqual(400)
     })
 
-    // US-111 T-111.6 (D-070, D-080): a signed-in viewer sees whether they
-    // joined each lot, and can filter the feed to their own lots. Guests still
-    // get the public feed with `joined: false`.
 
     it("gives a guest joined=false on every lot and no joined filter", async () => {
       const seller = await createSeller()
@@ -955,7 +916,6 @@ medusaIntegrationTestRunner({
       for (const lot of res.data.lots) {
         expect(lot.joined).toEqual(false)
       }
-      // joined=false is the unfiltered feed, never a 401.
       const unfiltered = await api.get("/store/lots?joined=false&limit=100", {
         headers: storeHeaders,
       })
@@ -995,7 +955,6 @@ medusaIntegrationTestRunner({
       )
       expect(byId.get(joinedLot.id)).toEqual(true)
       expect(byId.get(otherLot.id)).toEqual(false)
-      // The participant rows stay on the server.
       expect(JSON.stringify(res.data)).not.toContain(customer.id)
     })
 

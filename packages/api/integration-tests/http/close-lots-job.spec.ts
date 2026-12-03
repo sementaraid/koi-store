@@ -11,12 +11,9 @@ import type { LotStatus } from "../../src/modules/auction/models/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-050 T-050.1/T-050.2: close-lot and close-auction workflows plus the
-// close-lots job. Seeded through the module service like auction-start-job.
 
 const HOUR = 60 * 60 * 1000
 
-// The real step, then a failure, so the compensation actually runs.
 const failAfterSetLotStep = createStep("qa-fail-after-set-lot", async () => {
   throw new Error("qa: simulated failure after setLotFieldsStep")
 })
@@ -79,8 +76,6 @@ medusaIntegrationTestRunner({
       return lot.id
     }
 
-    // created_at is the server's insert time (not settable through the
-    // service), so bids are inserted in the order they should be recorded.
     const bid = async (lot_id: string, customer_id: string, amount: number) => {
       await auctions().createBids([{ lot_id, customer_id, amount, source: "web" }])
       await new Promise((r) => setTimeout(r, 5))
@@ -218,7 +213,6 @@ medusaIntegrationTestRunner({
         expect((await lot(extended)).status).toBe("open")
         expect(await auctionStatus(a)).toBe("live")
 
-        // The extended lot's time passes.
         await auctions().updateLots([{ id: extended, end_time: new Date(Date.now() - 1000) }])
         await closeLots(getContainer())
 
@@ -266,9 +260,6 @@ medusaIntegrationTestRunner({
       })
 
       it("closes a due lot left open under a closed auction (bug A)", async () => {
-        // The reported dev state: a close-auction tick set the auction `closed`
-        // while this lot was momentarily not `open`; it came back `open` with
-        // its end_time in the past and, before the fix, never closed again.
         const a = await seedAuction("closed")
         const id = await seedLot(a, -60_000)
         await bid(id, "cus_A", 1_200_000)
@@ -281,14 +272,12 @@ medusaIntegrationTestRunner({
         expect(after.winner_customer_id).toBe("cus_A")
         expect(after.final_price).toBe(1_200_000)
         expect(after.closed_at).not.toBeNull()
-        // A closed auction is not reopened by the lot's close.
         expect(await auctionStatus(a)).toBe("closed")
       })
 
       it("leaves scheduled, closed and cancelled auctions alone", async () => {
         const statuses: AuctionStatus[] = ["scheduled", "closed", "cancelled"]
         const seeded = await Promise.all(statuses.map((s) => seedAuction(s)))
-        // scheduled: a lot past its end_time still isn't closed (auction not live).
         const scheduledLot = await seedLot(seeded[0], -60_000)
 
         await closeLots(getContainer())

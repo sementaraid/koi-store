@@ -13,9 +13,6 @@ import type ModerationModuleService from "../../src/modules/moderation/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-071 T-071.1 (AC1–AC3, D-002, D-028, D-037, D-042, D-055): the per-farmer
-// bidder table. Counts are all time, removed bids never count, both flag
-// thresholds are inclusive, and the route writes nothing.
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -127,8 +124,6 @@ medusaIntegrationTestRunner({
       return row.id as string
     }
 
-    // `created_at` is the server's insert time; a caller may pass an old one
-    // (raw SQL: the module service won't take created_at on create or update).
     const bid = async (lotId: string, customerId: string, createdAt?: Date) => {
       const [row] = await auctions().createBids([
         { lot_id: lotId, customer_id: customerId, amount: 100_000, source: "web" },
@@ -179,11 +174,9 @@ medusaIntegrationTestRunner({
       await bid(openLot, bidder)
       await bid(openLot, bidder)
       await bid(wonLot, bidder)
-      // Two years old, still counted (all time).
       await bid(wonLot, bidder, new Date(Date.now() - 730 * DAY))
       await bid(otherLot, bidder)
 
-      // The won lot's winner is set after creation to exercise the status set.
       await auctions().updateLots([
         { id: wonLot, status: "paid" as never, winner_customer_id: bidder },
       ])
@@ -203,12 +196,10 @@ medusaIntegrationTestRunner({
         flags: { share: true, unpaid: false },
         flagged: true,
       })
-      // 4 of 5 bids on this farm: 8 >= 5.
       expect(res.data.count).toEqual(1)
       expect(res.data.limit).toEqual(50)
       expect(res.data.offset).toEqual(0)
 
-      // No contact field of any kind rides along; name and opaque id do.
       expect(JSON.stringify(res.data)).not.toMatch(/@|628|phone|email|nik|address|iban/)
       expect(row.customer_id).toEqual(bidder)
     })
@@ -236,7 +227,6 @@ medusaIntegrationTestRunner({
         flags: { share: false },
         flagged: false,
       })
-      // Flagged rows sort first.
       expect(res.data.bidders[0].customer_id).toEqual(exact)
     })
 
@@ -252,7 +242,6 @@ medusaIntegrationTestRunner({
       const two = await lot(farmAuction, { status: "won", winner_customer_id: bidder })
       const three = await lot(farmAuction)
       for (const id of [one, two, three]) await bid(id, bidder)
-      // Enough off-farm bids that the share flag stays false (3 of 7).
       for (let i = 0; i < 4; i++) await bid(otherLot, bidder)
 
       await report(farm.id, one, bidder)
@@ -293,12 +282,9 @@ medusaIntegrationTestRunner({
         otherBids.push(await bid(otherLot, bidder))
       }
 
-      // 4 of 8 = exactly 50%, flagged.
       let res = await list(farm.id)
       expect(rowOf(res.data, bidder)!.flags.share).toBe(true)
 
-      // Removing three farm bids leaves 1 of 5: not flagged. The removed rows
-      // count on neither side.
       for (const id of farmBids.slice(0, 3)) await removeBid(id)
       res = await list(farm.id)
       expect(rowOf(res.data, bidder)).toMatchObject({
@@ -308,8 +294,6 @@ medusaIntegrationTestRunner({
         flagged: false,
       })
 
-      // Removing three off-farm bids leaves 1 of 2: flagged again — removed
-      // rows are out of the denominator too.
       for (const id of otherBids.slice(0, 3)) await removeBid(id)
       res = await list(farm.id)
       expect(rowOf(res.data, bidder)).toMatchObject({

@@ -15,8 +15,6 @@ import type WalletModuleService from "../../src/modules/wallet/service"
 
 jest.setTimeout(120 * 1000)
 
-// US-070 T-070.1a (list/detail, masked) and T-070.1b (logged phone reveal).
-// D-002, D-037, D-042, D-045, D-055, D-058.
 const PHONE = "+6281234567890"
 
 type HttpError = { response: { status: number; data: { message?: string } } }
@@ -61,7 +59,6 @@ medusaIntegrationTestRunner({
 
     const mark = (label: string) => `${label}${++unique}-${Date.now()}`
 
-    // A customer with a wallet (link + ledger rows given by the caller).
     const customer = async (
       fields: { first_name?: string; last_name?: string; phone?: string | null } = {}
     ) => {
@@ -83,8 +80,6 @@ medusaIntegrationTestRunner({
       return { customer, wallet, walletService }
     }
 
-    // A farmer: customer + member + seller on one auth identity (D-003), so the
-    // seller resolves to the customer by member email.
     const farmer = async () => {
       const container = getContainer()
       const email = `${mark("farm")}@test.dev`
@@ -175,7 +170,6 @@ type AccountRow = { id: string; created_at: string; phone: string | null }
           },
         })
 
-        // D-042/D-045: the full number never leaves on a read.
         expect(JSON.stringify(res.data.accounts)).not.toContain(PHONE)
         const row = JSON.stringify(plainRow)
         for (const forbidden of ["ktp_nik", "account_number", "address", "password", "holder_name"]) {
@@ -276,7 +270,6 @@ type AccountRow = { id: string; created_at: string; phone: string | null }
         const res = await reveal(account.id, { field: "phone" })
         expect(res.status).toEqual(200)
         expect(res.data).toEqual({ field: "phone", value: PHONE })
-        // Not re-masked by maskPii (the payload is `{ field, value }`).
         expect(res.data.value).not.toContain("*")
 
         const rows = await auditRows()
@@ -289,11 +282,9 @@ type AccountRow = { id: string; created_at: string; phone: string | null }
           field: "phone",
         })
 
-        // Append-only: a second reveal writes a second row.
         await reveal(account.id, { field: "phone" })
         expect(await auditRows()).toHaveLength(2)
 
-        // Nothing stored changed: the list still carries the mask.
         const listed = await list(`?q=${encodeURIComponent(account.email!)}`)
         expect(rowOf(listed.data, account.id)!.phone).toEqual("+62********890")
       })

@@ -15,9 +15,6 @@ import {
 } from "../approve/route"
 import type { AdminDecideClaimBodyType } from "../../validators"
 
-// US-055 T-055.1b (AC2, D-038, D-055): reject a disputed claim, the admin's
-// final decision. Same contract and same 404/409 as approve; `approved_at`
-// stays null and no money moves.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminDecideClaimBodyType>,
   res: MedusaResponse<AdminClaimDecisionResponse>

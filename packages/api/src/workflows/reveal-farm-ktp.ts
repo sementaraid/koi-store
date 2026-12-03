@@ -13,14 +13,10 @@ import { createPiiRevealAuditStep } from "./steps/pii-reveal"
 
 export type RevealFarmKtpWorkflowInput = {
   farm_id: string
-  // From req.auth_context, never the body.
   actor_type: string
   actor_id: string
 }
 
-// Read only: the private provider key, after confirming the file still exists.
-// 404 before the audit step when the farm has none or the provider lost it, so
-// no audit row is written for a view that returns nothing.
 const readFarmKtpKeyStep = createStep(
   "read-farm-ktp-key",
   async (input: { farm_id: string }, { container }) => {
@@ -45,8 +41,6 @@ const readFarmKtpKeyStep = createStep(
       )
     }
 
-    // Confirm the provider still has it, so a missing file is a 404 with no
-    // audit row rather than a logged view that sent nothing.
     try {
       await container.resolve(Modules.FILE).getAsBuffer(key)
     } catch {
@@ -59,9 +53,6 @@ const readFarmKtpKeyStep = createStep(
   }
 )
 
-// US-092 T-092.5a (AC5, D-042): the KTP photo is NIK plus face, so viewing it
-// is a full-PII reveal. The read and the audit row are one workflow; the route
-// streams the bytes only after this returns, so no view goes unlogged.
 export const revealFarmKtpWorkflow = createWorkflow(
   "reveal-farm-ktp",
   function (input: RevealFarmKtpWorkflowInput) {

@@ -4,8 +4,6 @@ import {
   vendorPiiMask,
 } from "../mask-response"
 
-// US-092 T-092.2. Exercises the res.json wrapper directly: same contract as an
-// Express handler calling `res.json(body)`.
 
 type Handler = (req: unknown, res: unknown, next: () => void) => void
 
@@ -18,7 +16,6 @@ const run = (middleware: Handler, path: string, body: unknown) => {
   }
   const req = { path }
   middleware(req, res, () => {})
-  // Express copies the override onto the response; here the wrapper replaced it.
   ;(res.json as (value: unknown) => void)(body)
   return sent
 }
@@ -89,8 +86,6 @@ describe("PII response masks (US-092 T-092.2)", () => {
   })
 })
 
-// US-092 T-092.9 (AC7). `/admin/sellers*` returns Mercur's
-// `payout_account.data` free-form JSON; `professional_details` must stay full.
 describe("payout_account.data mask (US-092 T-092.9)", () => {
   const PAYOUT_ACCOUNT = {
     id: "pacc_1",

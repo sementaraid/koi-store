@@ -1,23 +1,10 @@
 import type { ComponentProps } from "react"
 import { cn } from "cn"
 
-/* koi table: the back office's record list. It renders a real table inside a
-   horizontal scroll region, so a wide queue never pushes the page sideways on
-   a phone. The region is focusable and named, because a scroll container that
-   only responds to a trackpad is not reachable by keyboard.
-
-   No card wrapper and no visual container: the table sits directly in the
-   page content, with only the header row and hairline row dividers drawing it.
-   The region carries the accessible name; there is no visible title or caption.
-   A row that is itself the click target gets 44 px cells on phones through
-   `interactive`. */
 
 type TableProps = ComponentProps<"table"> & {
-  /** Accessible name of the scroll region. Required: an unnamed scrollable region is not announced. */
   label: string
-  /** Column floor; the wrapper scrolls while the page body stays put. */
   minWidth?: string
-  /** Classes for the scroll wrapper, not the table. */
   containerClassName?: string
 }
 
@@ -37,9 +24,6 @@ function Table({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        /* `relative` keeps absolutely positioned descendants (sr-only labels)
-           inside this scroll region; without a positioned ancestor they escape
-           the clip and widen the page on narrow screens. */
         "relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         containerClassName
       )}

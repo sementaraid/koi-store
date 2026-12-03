@@ -11,17 +11,11 @@ import { ORPHAN_KTP_RETENTION_DAYS } from "../../src/workflows/steps/orphan-ktp"
 
 jest.setTimeout(180 * 1000)
 
-// The batch size is a module constant, not env-driven. Lower it for this test
-// only (no app code changed) so a 5-file backlog must be drained over several
-// passes by the job's own loop.
 jest.mock("../../src/workflows/steps/orphan-ktp", () => ({
   ...jest.requireActual("../../src/workflows/steps/orphan-ktp"),
   ORPHAN_KTP_BATCH_SIZE: 2,
 }))
 
-// QA T-093.2: independent proof, not the builder's spec. Fixtures go through
-// the real HTTP upload path (`POST /store/farm-uploads`) and claims/top-ups go
-// through their own upload workflows, the same filenames the routes produce.
 
 const DAY = 24 * 60 * 60 * 1000
 const PRIVATE_DIR = path.join(process.cwd(), "private-uploads")
@@ -85,7 +79,6 @@ medusaIntegrationTestRunner({
       await fs.utimes(file, when, when)
     }
 
-    // Real HTTP path: customer sign-up, then POST /store/farm-uploads.
     const customerToken = async () => {
       const email = `qa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
       const password = "Rahasia123!"
@@ -158,7 +151,6 @@ medusaIntegrationTestRunner({
           },
         },
       })
-      // DB proof, not just in-memory.
       const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
       const { rows } = await pg.raw(
         `select ktp_photo_key from seller_custom_fields where ktp_photo_key = ?`,
@@ -233,7 +225,6 @@ medusaIntegrationTestRunner({
       expect(await exists(fresh)).toBe(true)
       expect(await exists(old)).toBe(false)
 
-      // Idempotent: nothing old+orphan is left, so the second pass deletes 0.
       const logger = getContainer().resolve(ContainerRegistrationKeys.LOGGER)
       const info = jest.spyOn(logger, "info")
       await deleteOrphanKtp(getContainer())

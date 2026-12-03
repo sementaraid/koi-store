@@ -12,9 +12,6 @@ import {
 
 jest.setTimeout(120 * 1000)
 
-// US-092 T-092.2 (D-039, D-042): Mercur's and Medusa's own routes mask PII.
-// Full values stay only on the caller's own record (owner self-view exception)
-// and on the logged farm reveal.
 
 const SELLER_PHONE = "+6281111222333"
 const APPLICANT_PHONE = "+6281234567890"
@@ -62,8 +59,6 @@ medusaIntegrationTestRunner({
       apiKey = key.token
     })
 
-    // A farm as US-020 leaves it, plus a customer linked to its seller (the
-    // seller_customer link that /vendor/customers filters on).
     const registerFarm = async (opts: { approved?: boolean } = {}) => {
       const container = getContainer()
       const email = `pii-leak-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -98,8 +93,6 @@ medusaIntegrationTestRunner({
 
       const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`UPDATE seller SET phone = ? WHERE id = ?`, [SELLER_PHONE, seller.id])
-      // The link Medusa creates when a customer first orders from a seller;
-      // /vendor/customers only lists customers whose seller_id is this seller.
       await pg.raw(
         `INSERT INTO seller_seller_customer_customer (id, seller_id, customer_id)
          VALUES (?, ?, ?)`,
@@ -151,7 +144,6 @@ medusaIntegrationTestRunner({
       })
       expectNoFullPii(detail.data)
 
-      // The lifecycle replies echo the seller too (approve/suspend).
       const approved = await api.post(`/admin/sellers/${seller.id}/approve`, {}, { headers: admin })
       expectNoFullPii(approved.data)
       const suspended = await api.post(

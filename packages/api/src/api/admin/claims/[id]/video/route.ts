@@ -5,8 +5,6 @@ import type {
 } from "@medusajs/framework/http"
 import { sendPrivateVideo } from "../../../../utils/private-image"
 
-// US-054 T-054.1b (AC3, D-002, D-018): the claim's unboxing video for the
-// admin-koi queue. Bytes only; Medusa's /admin auth refuses any other actor.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse

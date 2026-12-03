@@ -1,8 +1,6 @@
 import type { ComponentProps } from "react"
 import { cn } from "cn"
 
-/** The filled multi-line field (design `textarea`): 12 px radius, no edge, a
-    grey fill, 15 px text on desktop and 16 px on the phone. */
 function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return (
     <textarea

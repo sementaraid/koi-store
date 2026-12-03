@@ -12,9 +12,6 @@ export type BidDTO = InferEntityType<typeof Bid>
 export type AuctionParticipantDTO = InferEntityType<typeof AuctionParticipant>
 export type LotParticipantDTO = InferEntityType<typeof LotParticipant>
 
-// Thin CRUD only (best-practices/modules). Seller, fee category and product
-// are read through readOnly links (src/links/), never by calling another
-// module's service.
 class AuctionModuleService extends MedusaService({
   Auction,
   Lot,

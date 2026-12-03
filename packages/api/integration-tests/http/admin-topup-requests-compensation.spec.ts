@@ -7,10 +7,6 @@ import { decideTopupRequestWorkflow } from "../../src/workflows/decide-topup-req
 
 jest.setTimeout(60 * 1000)
 
-// US-012 AC3 (qa): forces the credit step to fail *after* the request has
-// already been flipped to "approved" and the lock released, to prove the
-// decision compensates back to "pending" and leaves no ledger row, so a retry
-// can credit exactly once instead of silently losing the top-up or doubling it.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -60,7 +56,6 @@ medusaIntegrationTestRunner({
         }
         expect((thrown as Error)?.message).toContain("simulated credit failure")
 
-        // Compensation ran: the decision is undone, not stuck "approved" with no credit.
         const [afterFailure] = await walletService.listTopupRequests({ id: requestId })
         expect(afterFailure.status).toEqual("pending")
         expect(afterFailure.reviewed_by).toBeNull()
@@ -69,7 +64,6 @@ medusaIntegrationTestRunner({
 
         spy.mockRestore()
 
-        // Retrying the same request now succeeds and credits exactly once.
         const { result } = await decideTopupRequestWorkflow(container).run({
           input: {
             id: requestId,

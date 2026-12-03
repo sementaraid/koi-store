@@ -10,9 +10,6 @@ import {
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { setAuctionFieldsStep } from "./steps/auction"
 
-// Read-only guard, run under the per-auction lock: the auction is still
-// `scheduled` and its start time has passed. Anything else is skipped, not an
-// error, so a second job run (or an auction cancelled meanwhile) is harmless.
 const isAuctionDueStep = createStep(
   "is-auction-due",
   async (input: { auction_id: string }, { container }) => {
@@ -31,9 +28,6 @@ const isAuctionDueStep = createStep(
   }
 )
 
-// US-033 T-033.1 (AC2, D-031): `scheduled → live` once start_at has passed.
-// Same lock key as approve/reject, so a decision and the start can't overlap.
-// Lots are untouched: they are already `open` with their end_time (US-030).
 export const startAuctionWorkflow = createWorkflow(
   "start-auction",
   function (input: { auction_id: string }) {

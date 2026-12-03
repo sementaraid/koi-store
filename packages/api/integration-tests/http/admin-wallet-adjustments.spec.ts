@@ -108,7 +108,6 @@ medusaIntegrationTestRunner({
         expect(minus.data.balance).toEqual(85_000)
         expect(await balance()).toEqual(85_000)
 
-        // The customer sees the same balance.
         const mine = await api.get("/store/wallet", { headers: customerAuth })
         expect(mine.data.balance).toEqual(85_000)
       })

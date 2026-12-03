@@ -47,7 +47,6 @@ moduleIntegrationTestRunner<WalletModuleService>({
         expect(() => service.softDeleteWalletTransactions([tx.id])).toThrow(/append-only/)
         expect(() => service.restoreWalletTransactions([tx.id])).toThrow(/append-only/)
         expect(await service.listWalletTransactions({ wallet_id: wallet.id })).toHaveLength(1)
-        // The row is untouched (no soft-delete slipped through).
         const [row] = await service.listWalletTransactions({ id: tx.id }, { withDeleted: true })
         expect(row.amount).toEqual(5_000)
         expect(row.deleted_at).toBeNull()

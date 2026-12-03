@@ -11,7 +11,6 @@ export type AdminCreateWalletAdjustmentResponse = {
     id: string
     type: "adjustment"
     amount: number
-    // The admin's reason (plan.md "Transaction types": adjustment = admin, reason).
     reference: string | null
     created_by: string | null
     created_at: string
@@ -19,8 +18,6 @@ export type AdminCreateWalletAdjustmentResponse = {
   balance: number
 }
 
-// US-013 AC1, AC2: append one signed adjustment with the admin and the reason.
-// 404 unknown customer, 400 no wallet yet (D-011). Existing rows are untouched.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminCreateWalletAdjustmentType>,
   res: MedusaResponse<AdminCreateWalletAdjustmentResponse>

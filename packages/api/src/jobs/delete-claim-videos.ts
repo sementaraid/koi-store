@@ -7,9 +7,6 @@ const PAGE = 50
 
 type Query = Omit<RemoteQueryFunction, symbol>
 
-// Ids are read page by page first, then processed: setting
-// `video_deleted_at` removes a row from the filter, which would shift offset
-// paging.
 async function collectIds(
   query: Query,
   filters: Record<string, unknown>
@@ -29,12 +26,6 @@ async function collectIds(
   }
 }
 
-// US-061 T-061.1 (AC1, D-018, D-027, D-038, D-058): every day at 03:00,
-// delete the private video of each claim closed (`confirmed` by
-// `confirmed_at`, `rejected` by `decided_at`) more than 30 days ago. The row
-// stays; the workflow re-checks under the `claim:<id>` lock, so a re-run
-// changes nothing. One failure is logged and the rest run. No money moves and
-// no ledger row is written.
 export default async function deleteClaimVideos(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)

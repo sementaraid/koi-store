@@ -1,5 +1,3 @@
-// Only the multer surface src/api/middlewares.ts uses. The owner approved
-// `multer` without `@types/multer`, so it is typed here instead of left `any`.
 declare module "multer" {
   import type { NextFunction, Request, Response } from "express"
 

@@ -43,9 +43,6 @@ export const useCustomer = () => {
   )
 }
 
-// The farm form needs the account email and phone before it can render. Sharing
-// the header's `customer` key races Nuxt's dedupe (a second call cancels the
-// first and the status can stay `pending`), so it fetches under its own key.
 export const useFarmRegisterCustomer = () => {
   const sdk = useSdk()
   const token = useCustomerToken()
@@ -111,8 +108,6 @@ export const useAuth = () => {
       } as never) as unknown as Promise<TokenResponse>
     ).then((res) => (tokenActorId(res.token) ? res.token : null))
 
-  // Farm registration (D-003/D-030): the first member token has an empty actor id,
-  // so `signInMember` drops it. This keeps the raw token for `POST /vendor/sellers`.
   const signInMemberRaw = (email: string, password: string) =>
     (
       sdk.auth.$actorType.$authProvider.mutate({

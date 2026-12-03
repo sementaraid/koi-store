@@ -13,11 +13,6 @@ import {
 } from "../../../utils/strike"
 import type { AdminGetAccountsParamsType } from "./validators"
 
-// US-070 T-070.1a (AC1, D-002, D-037, D-042, D-045, D-058): the admin-koi
-// /pengguna list. Medusa's /admin auth refuses any non-admin actor before this
-// runs. Name and email are full (D-042's masked set is phone, NIK and bank);
-// the phone is masked here and reaches the admin in full only through
-// POST /admin/customers/:id/reveal. The ban is derived, never stored.
 export type AdminAccountFarm = { id: string; name: string; status: SellerStatus }
 
 export type AdminAccount = {
@@ -60,8 +55,6 @@ export type AdminAccountRow = {
   wallet?: { id: string } | null
 }
 
-// One batched read for the page's wallets, summed in memory. Never per row
-// (`walletBalance` would be one query per customer).
 export const balancesByWalletId = async (
   container: MedusaContainer,
   walletIds: string[]
@@ -85,9 +78,6 @@ export const balancesByWalletId = async (
   return amounts
 }
 
-// One batched read for the page's farms: the seller whose member email is one
-// of these customers' emails (D-003, one identity holds the customer and the
-// member).
 export const farmsByEmail = async (
   container: MedusaContainer,
   emails: string[]
@@ -146,7 +136,6 @@ export const toAdminAccounts = async (
       first_name: row.first_name ?? null,
       last_name: row.last_name ?? null,
       email: row.email ?? null,
-      // D-043: the column is ciphertext; mask the plaintext.
       phone: maskPhone(decryptPii(row.phone)) ?? null,
       created_at: new Date(row.created_at).toISOString(),
       balance: row.wallet?.id ? (balances.get(row.wallet.id) ?? 0) : 0,
@@ -157,7 +146,6 @@ export const toAdminAccounts = async (
   })
 }
 
-// Newest first: an admin looking for a new account finds it at the top.
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, AdminGetAccountsParamsType>,
   res: MedusaResponse<AdminAccountsResponse>

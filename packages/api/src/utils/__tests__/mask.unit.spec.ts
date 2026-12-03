@@ -36,7 +36,6 @@ describe("PII masks (US-092 T-092.2)", () => {
     }
   })
 
-  // US-044 (D-051).
   it("bidder keeps 3 letters of the first name and the last 2 of the id", () => {
     expect(maskBidder("Budi", "cus_123456789S09X")).toEqual("Bud***9x")
     expect(maskBidder("Al", "cus_123456789S09X")).toEqual("Al***9x")

@@ -12,8 +12,6 @@ type Sent = {
   content?: { subject?: string; html?: string; text?: string } | null
 }
 
-// Stands in for the notification module, so no SMTP server is needed. The
-// provider itself (nodemailer) is never called.
 const mockNotifications = (container: MedusaContainer, fail = false) => {
   const sent: Sent[] = []
   container.register(Modules.NOTIFICATION, {

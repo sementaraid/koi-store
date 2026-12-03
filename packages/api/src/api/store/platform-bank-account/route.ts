@@ -11,8 +11,6 @@ export type StorePlatformBankAccountResponse = {
   bank_account_holder: string
 }
 
-// US-011 AC3 / D-009: where customers transfer to. Selects only the bank
-// fields, so no other setting can leak through this route.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<StorePlatformBankAccountResponse>

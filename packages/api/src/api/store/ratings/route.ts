@@ -6,10 +6,6 @@ import type {
 import { SellerStatus } from "@mercurjs/types"
 import type { StoreGetRatingsParamsType } from "./validators"
 
-// US-057 T-057.1b AC2 (D-039, D-042, D-045, D-046, D-061): the public rating
-// list behind the farm page (`mitra/[handle]`). Publishable key only, no
-// customer identity. A non-`open` seller is 404, same as `GET /store/sellers`.
-// The rater is a first name only: never an id, phone, email or NIK.
 export type StoreRatingRow = {
   id: string
   stars: number
@@ -19,7 +15,6 @@ export type StoreRatingRow = {
 }
 
 export type StoreRatingsResponse = {
-  // Mean of every rating on the farm, one decimal; null when count is 0.
   average: number | null
   count: number
   ratings: StoreRatingRow[]
@@ -65,9 +60,6 @@ export const GET = async (
   const rows = data as RatingRow[]
   const count = metadata?.count ?? 0
 
-  // The average covers every rating, not just this page. ponytail: one extra
-  // read of `stars` for the whole farm — fine for an MVP farm; replace with a
-  // SQL aggregate if a farm ever passes a few thousand ratings.
   let average: number | null = null
   if (count > 0) {
     const { data: all } = await query.graph({
@@ -82,7 +74,6 @@ export const GET = async (
     )
   }
 
-  // D-042/D-045: one batched read for the page's raters, first name only.
   const ids = [...new Set(rows.map((row) => row.customer_id))]
   const { data: customers } = ids.length
     ? await query.graph({

@@ -10,8 +10,6 @@ import type WalletModuleService from "../../src/modules/wallet/service"
 
 jest.setTimeout(60 * 1000)
 
-// qa verification for US-013 (admin adjusts a balance): concurrency and the
-// the negative-balance floor (owner decision: never below Rp0).
 const jwt = (container: MedusaContainer, actor_id: string) => {
   const { http } = container.resolve(
     ContainerRegistrationKeys.CONFIG_MODULE
@@ -120,8 +118,6 @@ medusaIntegrationTestRunner({
         const elapsed = Date.now() - start
         expect(res.status).toEqual(200)
         expect(res.data.balance).toEqual(99_000)
-        // acquireLockStep's own retry timeout is 10s; a released lock should
-        // let this through almost immediately, not after waiting it out.
         expect(elapsed).toBeLessThan(5_000)
       })
     })

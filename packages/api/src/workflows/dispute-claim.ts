@@ -8,14 +8,10 @@ import { validateSellerOpenStep } from "./steps/validate-seller-open"
 import { decideClaimStep, getDecidableClaimStep } from "./steps/claim"
 
 export type DisputeClaimWorkflowInput = {
-  // From req.seller_context, never the body (D-003).
   seller_id: string
   claim_id: string
 }
 
-// US-055 T-055.1a (AC1, D-038): `open → disputed`, which sends the claim to
-// the admin (T-055.1b). Same shape as accept-claim; only the target status
-// differs, and `approved_at` stays null.
 export const disputeClaimWorkflow = createWorkflow(
   "dispute-claim",
   function (input: DisputeClaimWorkflowInput) {

@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// D-031: a rejection moves the auction back to `draft` with a reason, and the
-// farmer fixes it and resubmits. D-015 (no resubmission) applies to farm
-// registration, not auctions.
 defineProps<{ reason: string }>()
 </script>
 

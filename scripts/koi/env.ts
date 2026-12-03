@@ -8,14 +8,12 @@ import { ROOT, answer, bin, fail, isInteractive, run } from "./cli"
 const TEMPLATE = ".env.template"
 const KEYS_FILE = join(ROOT, ".env.keys")
 const ENCRYPTED_PREFIX = "encrypted:"
-/** Plan R8: per-workspace env files retired by the root env files. */
 const RETIRED_ENV_FILES = [
   "packages/api/.env",
   "apps/storefront-koi/.env",
   "apps/admin-koi/.env",
   "apps/storefront-nuxt/.env",
 ]
-/** Keep keys on this host only: no OS keychain, Armor or password-manager custody. */
 const LOCAL_KEYS_ONLY = { noArmor: true, noNative: true, no1Password: true, noBitwarden: true }
 
 export function envFileName(env: Environment): string {
@@ -26,7 +24,6 @@ function privateKeyName(env: Environment): string {
   return `DOTENV_PRIVATE_KEY_${env.toUpperCase()}`
 }
 
-/** `KEY=value` lines as written, values left encrypted. */
 function readEntries(file: string): { key: string; value: string }[] {
   const entries: { key: string; value: string }[] = []
   for (const line of readFileSync(join(ROOT, file), "utf8").split(/\r?\n/)) {
@@ -58,7 +55,6 @@ function warnRetiredEnvFiles(env: Environment): void {
   }
 }
 
-/** Plan R7: a committed env file holds only encrypted (or empty) values. */
 function assertNoPlainValues(): void {
   const plain: string[] = []
   for (const env of ENVIRONMENTS) {
@@ -77,7 +73,6 @@ function assertNoPlainValues(): void {
   }
 }
 
-/** Decrypts one env file into a fresh object; process.env is left untouched. */
 function decrypt(env: Environment): Record<string, string> {
   const file = envFileName(env)
   const values: Record<string, string> = {}
@@ -96,11 +91,6 @@ function decrypt(env: Environment): Record<string, string> {
   return values
 }
 
-/**
- * Plan R7, run before every command: the env file exists, holds no plain
- * values, decrypts, and has every key in .env.template (an empty value counts).
- * Returns the decrypted values.
- */
 export function checkEnv(env: Environment): Record<string, string> {
   const file = envFileName(env)
   warnRetiredEnvFiles(env)
@@ -123,7 +113,6 @@ export function checkEnv(env: Environment): Record<string, string> {
 const EDIT_USAGE = "Usage: bun run koi env:edit --<env> set KEY [VALUE] | del KEY"
 const KEY_PATTERN = /^[A-Z][A-Z0-9_]*$/
 
-/** Plan R7/AC6: `set` and `del` through dotenvx, so the file stays encrypted. */
 export async function editEnv(env: Environment, args: string[]): Promise<number> {
   const interactive = isInteractive()
   const action = args[0] ?? (interactive ? await askAction() : fail(`env:edit needs an action. ${EDIT_USAGE}`))
@@ -150,7 +139,6 @@ export async function editEnv(env: Environment, args: string[]): Promise<number>
   return 0
 }
 
-/** The value goes through dotenvx's API, not argv, so it never shows in `ps`. */
 async function setEncrypted(file: string, key: string, value: string): Promise<void> {
   const { processedEnvs } = await set(key, value, { path: join(ROOT, file), envKeysFile: KEYS_FILE, encrypt: true, ...LOCAL_KEYS_ONLY })
   const error = processedEnvs.find((processed) => processed.error)?.error

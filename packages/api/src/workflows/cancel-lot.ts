@@ -9,20 +9,9 @@ import {
 
 export type CancelLotWorkflowInput = {
   lot_id: string
-  // Trimmed by the route's Zod validator; blank is refused there.
   reason: string
 }
 
-// US-091 T-091.1a (AC1, D-035); US-111 AC4 / D-076: `open → cancelled` with
-// the admin's reason, refunding every join fee paid on this lot. The
-// `auction:<id>` lock is taken first (auction → lot order, as join-lot does),
-// so this cancel and an auction cancel cannot both read the same charge and
-// append a refund for it; then the `lot:<id>` lock serialises with
-// join-lot/place-bid/close-lot, so a join, a bid or a close can't interleave.
-// No bid is touched and no winner written; the lot keeps its current_price as
-// stored, the store read (D-050) hides it. One lot mutation, compensated by
-// setLotFieldsStep; the refund is the last mutation and the ledger is
-// append-only, so it has no compensation.
 export const cancelLotWorkflow = createWorkflow(
   "cancel-lot",
   function (input: CancelLotWorkflowInput) {

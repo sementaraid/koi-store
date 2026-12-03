@@ -13,11 +13,8 @@ import { readClaimWindowHours } from "./claim"
 const payoutService = (container: { resolve: <T>(key: string) => T }) =>
   container.resolve<PayoutModuleService>(PAYOUT_MODULE)
 
-// D-069 / D-027: counted from `shipped_at` like the 3-day auto-confirm.
 export const PAYOUT_AUTO_DUE_MS = 3 * 24 * 60 * 60 * 1000
 
-// D-074: while any of these is the claim's status the payout is held. A
-// `confirmed` refund claim cancels the payout instead (D-075).
 export const OPEN_CLAIM_STATUSES = [
   "open",
   "disputed",
@@ -47,9 +44,6 @@ export type PayoutFields = Partial<
   >
 >
 
-// Single mutation on one payout. Callers guard under the `payout:<id>` lock.
-// Compensation restores exactly the fields this step changed. Same shape as
-// setLotFieldsStep (steps/lot.ts).
 export const setPayoutFieldsStep = createStep(
   "set-payout-fields",
   async (input: { id: string; update: PayoutFields }, { container }) => {
@@ -79,8 +73,6 @@ export const setPayoutFieldsStep = createStep(
   }
 )
 
-// US-108 T-108.1 (AC1, D-069): the payout row created when an admin confirms
-// the winner's payment. Gross is the saved `final_price`, never recomputed.
 export const createLotPayoutStep = createStep(
   "create-lot-payout",
   async (
@@ -101,8 +93,6 @@ export const createLotPayoutStep = createStep(
     if (!compensation) {
       return
     }
-    // The row was created by this workflow; removing it is the compensation,
-    // not an edit of a recorded payout.
     await payoutService(container).deleteLotPayouts([compensation.id])
   }
 )
@@ -123,14 +113,6 @@ export type PayoutDueDecision = {
 const time = (value: Date | string | null | undefined): number | null =>
   value ? new Date(value).getTime() : null
 
-// AC1/AC3/AC6 (D-069, D-074, D-075): one pure decision, used by the job and by
-// the arrival-proof upload. Only a `pending` payout can change.
-//  - an open claim (open, disputed, approved, resolved) holds it;
-//  - an approved refund claim cancels it (never payable);
-//  - an approved replacement becomes due when the replacement's arrival proof
-//    is uploaded, or 3 days after the farmer marked it done;
-//  - otherwise: a proof makes it due once `delivered_at + claim window` has
-//    passed, and with no proof it is due 3 days after `shipped_at`.
 export const decidePayoutDue = (input: {
   payout: {
     status: LotPayoutStatus
@@ -172,12 +154,9 @@ export const decidePayoutDue = (input: {
       }
       return { action: "none", reason: null }
     }
-    // A rejected claim follows D-069 below.
   }
 
   if (proofAt !== null) {
-    // D-074: the proof makes the payout due only once the 4-hour claim window
-    // has passed. Uploading while `shipped` does not start that window.
     if (deliveredAt === null) {
       return { action: "none", reason: null }
     }
@@ -187,7 +166,6 @@ export const decidePayoutDue = (input: {
       : { action: "none", reason: null }
   }
 
-  // AC3: no proof and no open claim, 3 days after `shipped_at`.
   if (shippedAt !== null && now >= shippedAt + PAYOUT_AUTO_DUE_MS) {
     return { action: "due", reason: "shipped_3_days" }
   }
@@ -201,9 +179,6 @@ export type ApplyPayoutDueResult = {
 
 type ApplyPayoutDueCompensation = { id: string; restore: PayoutFields }
 
-// Idempotent transition: reads under the `payout:<id>` lock, changes nothing
-// unless the decision says due/cancel, and compensation restores exactly the
-// fields it wrote: `status`, plus `due_reason` and `due_at` on a due decision.
 export const applyPayoutDueStep = createStep(
   "apply-payout-due",
   async (
@@ -238,7 +213,6 @@ export const applyPayoutDueStep = createStep(
         }
       | undefined
     if (!payout) {
-      // Nothing was written; the empty restore makes the compensation a no-op.
       return new StepResponse<
         ApplyPayoutDueResult,
         ApplyPayoutDueCompensation
@@ -318,14 +292,9 @@ export const applyPayoutDueStep = createStep(
 export type ArrivalProofUploadable = {
   lot_id: string
   payout_id: string
-  // True when this upload is the replacement fish's proof (D-075): the first
-  // proof was uploaded before the replacement claim was resolved.
   replaces: boolean
 }
 
-// AC2 (D-018, D-074): winner only, `shipped` or `delivered` only, one file at
-// a time. A second upload is allowed only for an approved replacement after
-// the farmer marked it done, so the replacement can make the payout due.
 export const getArrivalProofUploadableStep = createStep(
   "get-arrival-proof-uploadable",
   async (input: { customer_id: string; lot_id: string }, { container }) => {
@@ -433,8 +402,6 @@ export type PayablePayout = {
   gross_amount: number
 }
 
-// AC4 (D-074, D-078): only a `due` payout can be paid, and no claim may be
-// holding it. A second payment is a 409 (a recorded payout is never edited).
 export const getPayablePayoutStep = createStep(
   "get-payable-payout",
   async (input: { payout_id: string }, { container }) => {
@@ -504,10 +471,6 @@ export type RefundablePayout = {
   gross_amount: number
 }
 
-// AC6 (D-075): the one refund rule. A refund is allowed on an approved
-// refund claim, or on a `paid` lot the farmer never shipped. The admin list
-// derives `refund_eligible` from this same function, so the button never
-// shows where the POST would 409.
 export const payoutRefundKind = (input: {
   lot: { status: string; shipped_at: Date | string | null } | null
   claim: { status: string; remedy: string } | null
@@ -524,8 +487,6 @@ export const payoutRefundKind = (input: {
   return null
 }
 
-// AC6 (D-075): a refund to the winner is a recorded manual transfer. The
-// amount is the payout's gross (the winning price).
 export const getRefundablePayoutStep = createStep(
   "get-refundable-payout",
   async (input: { payout_id: string }, { container }) => {

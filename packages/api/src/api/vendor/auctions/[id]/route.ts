@@ -15,9 +15,6 @@ import {
   type VendorAuctionResponse,
 } from "../route"
 import type { VendorUpdateAuctionType } from "../validators"
-// Brings the `seller_context` request augmentation into this module's program.
-// The Koi apps type-check these routes through `.mercur/routes.d.ts`, whose
-// import graph would otherwise never reach `src/types/`.
 import "../../../../types/seller-context"
 
 export type VendorAuctionDetail = Omit<VendorAuction, "lots"> & {
@@ -25,8 +22,6 @@ export type VendorAuctionDetail = Omit<VendorAuction, "lots"> & {
 }
 export type VendorAuctionDetailResponse = { auction: VendorAuctionDetail }
 
-// One of the caller's auctions with its lots and their photos. Another
-// seller's auction is 404, like the draft-edit guard.
 export const getVendorAuctionDetail = async (
   scope: MedusaContainer,
   sellerId: string,
@@ -55,8 +50,6 @@ export const getVendorAuctionDetail = async (
   }
 }
 
-// US-032 AC4 / T-032.5: the farmer reads the rejection reason and the lots to
-// fix before resubmitting.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<VendorAuctionDetailResponse>
@@ -70,9 +63,6 @@ export const GET = async (
   })
 }
 
-// US-030 AC8: edit a draft. Update is a POST to the resource
-// (best-practices/api-routes: only GET/POST/DELETE). Any other status is
-// refused by getDraftAuctionStep (409), another seller's auction is 404.
 export const POST = async (
   req: AuthenticatedMedusaRequest<VendorUpdateAuctionType>,
   res: MedusaResponse<VendorAuctionResponse>
@@ -84,7 +74,6 @@ export const POST = async (
       auction_id: req.params.id,
       update: {
         ...rest,
-        // Workflow input crosses steps as JSON, so dates go as ISO strings.
         ...(start_at ? { start_at: start_at.toISOString() } : {}),
         ...(end_at ? { end_at: end_at.toISOString() } : {}),
       },

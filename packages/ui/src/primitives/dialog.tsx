@@ -7,9 +7,6 @@ import { XIcon } from "lucide-react"
 
 import { Button } from "./button"
 
-/* koi dialog: a flat 12 px panel, 1 px edge, no shadow. Base UI moves focus in,
-   traps it, closes on Esc and returns focus to the trigger. The close button
-   hit area is 44 px on a phone. */
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -31,9 +28,6 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      /* Pages wrap their content in a Sheet/Dialog root (spec sheet, filters),
-         which makes every dialog inside it "nested" and Base UI then skips the
-         backdrop. Every popup must dim what is behind it, so force it. */
       forceRender
       className={cn(
         "fixed inset-0 z-50 bg-black/40 transition-opacity duration-150 motion-reduce:transition-none data-ending-style:opacity-0 data-starting-style:opacity-0",

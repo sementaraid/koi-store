@@ -44,22 +44,6 @@ import { approveClaimWorkflow } from "../workflows/approve-claim"
 import { rejectClaimWorkflow } from "../workflows/reject-claim"
 import { updatePlatformSettingsWorkflow } from "../workflows/update-platform-settings"
 
-/*
- * Owner request (2026-11-27): after the database reset, every ready admin-koi
- * page must show data. `seed-koi.ts` seeds the catalog, sellers and customers;
- * `seed-lots.ts` seeds the live auction. This script adds the rows the admin
- * queues read: pending/decided farms, top-ups, the auction approval queue,
- * winner payments, DOA claims, the report archive, the three payout states and
- * customer wallets, bids and strikes.
- *
- * Every status is reached through the real workflow that owns it. The only
- * direct writes are the ones no workflow owns: the historical `lot_report`
- * archive rows (D-079 retired report creation) and backdating a saved
- * timestamp so a payout can be shown as already due.
- *
- * Idempotent: the marker product "seed-admin-lot-1" means a completed run, and
- * a second run logs and returns.
- */
 
 const COMMONS = "https://upload.wikimedia.org/wikipedia/commons"
 const FARM_PHOTOS = [
@@ -304,8 +288,6 @@ const HISTORY_LOTS: HistoryLot[] = [
   },
 ]
 
-// One 18-byte placeholder. The claim record only needs a private key; the
-// admin dialog loads it behind a button, so nothing plays it during the seed.
 const CLAIM_VIDEO = Buffer.from("koi-unboxing-demo")
 
 export async function seedAdminDemo(container: MedusaContainer) {
@@ -341,7 +323,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     throw new Error("Admin user not found; run seed-koi.ts first.")
   }
 
-  // Extend window and the company bank the winner transfers to.
   await updatePlatformSettingsWorkflow(container).run({
     input: {
       update: {
@@ -364,8 +345,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
   })
   const customers = customerRows as CustomerRow[]
 
-  // D-011: a wallet needs a complete profile, and the admin list shows a masked
-  // phone. Give every seeded customer one before opening wallets.
   for (const customer of customers) {
     const phone = customer.email ? PHONE[customer.email] : undefined
     if (!phone) {
@@ -406,7 +385,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     return id
   }
 
-  // The demo farm seller carries every history lot.
   const { data: sellers } = await query.graph({
     entity: "seller",
     fields: ["id", "name", "members.id"],
@@ -443,7 +421,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     throw new Error("Category 'Kohaku' not found; run seed-koi.ts first.")
   }
 
-  // --- Won lots, payments, claims and payouts ------------------------------
 
   const proofPng = createProofPng()
   const proofBase64 = proofPng.toString("base64")
@@ -521,7 +498,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     return { lot: historyLots[index], plan: HISTORY_LOTS[index] }
   }
 
-  // Payment queue: one proof awaiting review, one rejected proof (decided).
   for (const scenario of ["proof_pending", "proof_rejected"] as const) {
     const { lot, plan } = lotFor(scenario)
     await submitLotPaymentProofWorkflow(container).run({
@@ -562,7 +538,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     })
   }
 
-  // Paid, shipped and delivered lots, then each scenario's real transition.
   const payoutFor = async (lotId: string) => {
     const { data } = await query.graph({
       entity: "lot_payout",
@@ -598,8 +573,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
           tracking_number: `KOI-${lot.id.slice(-6).toUpperCase()}`,
         },
       })
-      // Backdate the saved timestamp so the 3-day rule has elapsed; the status
-      // itself still comes from markPayoutDueWorkflow.
       await auctionService.updateLots([
         { id: lot.id, shipped_at: new Date(now - 4 * DAY) },
       ])
@@ -655,8 +628,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
       continue
     }
 
-    // Remaining scenarios are DOA claims: open by the winner, disputed by the
-    // farm, then decided by the admin where the scenario says so.
     const { result: claim } = await openClaimWorkflow(container).run({
       input: {
         customer_id: winnerId,
@@ -695,7 +666,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     "Seeded 1 pending payout with arrival proof, 1 due payout, 1 paid payout, and 3 claims (1 disputed, 1 approved, 1 rejected)."
   )
 
-  // --- Report archive (D-079: read-only rows, no creation workflow) --------
 
   const reportLots = (["unpaid_report", "unpaid"] as const).map((scenario) =>
     lotFor(scenario)
@@ -710,7 +680,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
   )
   logger.info(`Seeded ${reportLots.length} archived non-payment reports.`)
 
-  // --- Top-up requests -----------------------------------------------------
 
   const topup = async (
     email: string,
@@ -748,7 +717,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
   await topup("dewi@koi.dev", 1_000_000, "reject")
   logger.info("Seeded 2 pending top-ups, 1 approved and 1 rejected.")
 
-  // --- Auction approval queue ---------------------------------------------
 
   for (const [index, startDays] of [1, 2].entries()) {
     const { result } = await createAuctionWorkflow(container).run({
@@ -803,7 +771,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
   }
   logger.info("Seeded 2 auctions into the pending-approval queue.")
 
-  // --- Customer strikes (one banned account on /pengguna) ------------------
 
   for (let i = 0; i < 2; i++) {
     await giveStrikeWorkflow(container).run({
@@ -820,7 +787,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
   }
   logger.info("Gave rian@koi.dev two active strikes (derived ban).")
 
-  // --- Farm registrations --------------------------------------------------
 
   const ktpKey = (
     await uploadFilesWorkflow(container).run({
@@ -837,8 +803,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     })
   ).result[0].id
 
-  // Every approved farm keeps its KTP and photos, so the decided rows open a
-  // detail dialog with media instead of empty placeholders.
   const { data: openSellers } = await query.graph({
     entity: "seller",
     fields: ["id"],
@@ -970,8 +934,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
       },
     })
 
-    // Mercur's CreateSellerDTO has no phone column, so the registration
-    // middleware normally copies it on; the seed writes it directly.
     await sellerService.updateSellers([
       { id: createdSeller.id, phone: encryptPii(farm.phone) },
     ])
@@ -980,7 +942,6 @@ export async function seedAdminDemo(container: MedusaContainer) {
     `Seeded ${pendingFarms.length} pending farm registrations with KTP, photos and bank details.`
   )
 
-  // --- Row counts for the hand-off report ---------------------------------
 
   const count = async (entity: string) => {
     const { data, metadata } = await query.graph({

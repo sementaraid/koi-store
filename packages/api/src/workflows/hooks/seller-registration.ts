@@ -10,9 +10,6 @@ import {
   FarmRegistrationAdditionalData,
 } from "../../api/utils/farm-registration"
 
-// US-020 hooks on Mercur's `createSellerAccountWorkflow` (the flow behind
-// POST /vendor/sellers). Custom-fields docs: the route carries farm data in
-// `additional_data`, the hook persists it. Extend the workflow, don't fork it.
 
 type QueryGraph = {
   graph(input: {
@@ -22,10 +19,6 @@ type QueryGraph = {
   }): Promise<{ data: Record<string, unknown>[] }>
 }
 
-// AC3 (D-015): a rejected registration is final. Rejection is Mercur's
-// suspend, so a rejected seller is `suspended` with `approved_at` null; a
-// seller suspended after approval keeps `approved_at`, and a pending
-// registration is not suspended at all. Only the first case is refused.
 const assertNoRejectedRegistration = async (
   query: QueryGraph,
   memberId: string
@@ -53,8 +46,6 @@ const assertNoRejectedRegistration = async (
 
 type ProviderIdentity = { provider: string; entity_id: string }
 
-// Only the two methods used here. `@mercurjs/types` ships no service type for
-// the custom-fields module.
 type CustomFieldsService = {
   upsert(
     alias: string,
@@ -76,8 +67,6 @@ const farmFieldsFrom = (
   }
 }
 
-// T-020.7 (AC6) and T-020.1 (AC1). Runs before the seller is created, so a
-// rejected registration writes nothing.
 createSellerAccountWorkflow.hooks.validate(
   async ({ input }, { container }) => {
     const query = container.resolve<QueryGraph>(ContainerRegistrationKeys.QUERY)
@@ -113,12 +102,6 @@ createSellerAccountWorkflow.hooks.validate(
       }
     }
 
-    // US-021 AC3 (D-015): the same member cannot register a second farm after
-    // a rejection, not even with a different seller email. `member_id` is the
-    // caller's own member, but a member token taken before the first
-    // registration has an empty `actor_id` (D-003/D-030) even though that
-    // registration already created the member, so fall back to the identity's
-    // own email — already proven to match `member_email` above.
     let memberId = input.member_id as string | undefined
     const lookupEmail = emailpassEmail ?? memberEmail
     if (!memberId && lookupEmail) {
@@ -135,18 +118,12 @@ createSellerAccountWorkflow.hooks.validate(
       await assertNoRejectedRegistration(query, memberId)
     }
 
-    // Every route to this workflow that carries farm data is a farm
-    // registration, and must satisfy AC1. Callers without `additional_data`
-    // (the seed scripts) are not registrations; the HTTP route always requires
-    // it (see copyCustomerPhoneToSeller).
     if (input.additional_data) {
       assertFarmRegistrationFields(input as Parameters<typeof assertFarmRegistrationFields>[0])
     }
   }
 )
 
-// T-020.1: persist the farm Custom Fields onto the new seller. The upsert is
-// one mutation; compensation removes the row if a later step fails.
 createSellerAccountWorkflow.hooks.sellerAccountCreated(
   async ({ seller, additional_data }, { container }) => {
     const farm = farmFieldsFrom(additional_data)

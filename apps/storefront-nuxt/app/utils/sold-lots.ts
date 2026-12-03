@@ -32,8 +32,6 @@ export type SoldLotTab = (typeof SOLD_TABS)[number]['id']
 export const soldLotTab = (value: unknown): SoldLotTab =>
   typeof value === 'string' && SOLD_TABS.some((tab) => tab.id === value) ? (value as SoldLotTab) : 'action'
 
-// One filtered request per tab (BE-2) so the tab counts are exact. The `done`
-// list covers shipped and delivered lots, including the ones not paid out yet.
 export const SOLD_GROUP_STATUSES = {
   toShip: ['paid'],
   unpaid: ['won'],
@@ -54,15 +52,11 @@ export const soldLotStatus = (status: string) =>
 export const soldLotsOpen = (seller: { status: string; approved_at?: string | null }) =>
   seller.status === 'open' || (seller.status === 'suspended' && Boolean(seller.approved_at))
 
-// A claim the farmer has to act on: accept or dispute an `open` one, or mark
-// an `approved` one done. Disputed claims wait for the admin; resolved claims
-// wait for the winner, so those stay in the finished groups.
 const CLAIM_ACTION_STATUSES = ['open', 'approved']
 
 export const soldLotClaimActionable = (claim: { status: string }) =>
   CLAIM_ACTION_STATUSES.includes(claim.status)
 
-// D-072: the date of the step the lot is on, shown on the compact row.
 export const soldLotDateLabel = (lot: SoldLot) => {
   if (lot.status === 'paid' && lot.paid_at) return `Dibayar ${formatDate(lot.paid_at)}`
   if (lot.status === 'shipped' && lot.shipped_at) return `Dikirim ${formatDate(lot.shipped_at)}`
@@ -72,8 +66,6 @@ export const soldLotDateLabel = (lot: SoldLot) => {
   return lot.closed_at ? `Terjual ${formatDate(lot.closed_at)}` : null
 }
 
-// The payout has been settled (transferred, or cancelled with the winner
-// refunded by the admin, D-075). Everything else is still waiting for money.
 export const soldLotPayoutSettled = (lot: SoldLot) =>
   lot.payout?.status === 'paid' || lot.payout?.status === 'cancelled'
 

@@ -14,11 +14,8 @@ import {
 } from "../../vendor/auctions/route"
 import type { AdminGetAuctionsParamsType } from "./validators"
 
-// US-032 T-032.1 (AC1). Admin only (D-002): Medusa's /admin auth refuses any
-// other actor before this runs.
 export type AdminAuction = Omit<VendorAuction, "lots"> & {
   seller: { id: string; name: string } | null
-  // The fee table row the auction was priced from; null if since deleted.
   fee_category: { id: string; name: string; listing_fee: number; join_fee: number } | null
   lots: AuctionLotWithPhotos[]
 }
@@ -37,7 +34,6 @@ export const ADMIN_AUCTION_FIELDS = [
   ...LOT_WITH_PHOTOS_FIELDS.map((field) => `lots.${field}`),
 ]
 
-// No link from auction to the fee table, so the categories are one batched read.
 export const toAdminAuctions = async (
   scope: MedusaContainer,
   rows: Record<string, unknown>[]
@@ -72,7 +68,6 @@ export const toAdminAuctions = async (
   })
 }
 
-// One auction after a decision, in the queue's shape.
 export const getAdminAuction = async (
   scope: MedusaContainer,
   id: string
@@ -87,8 +82,6 @@ export const getAdminAuction = async (
   return auction
 }
 
-// The /lelang approval queue: only `pending_approval` (D-031), oldest first so
-// the admin works in arrival order.
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, AdminGetAuctionsParamsType>,
   res: MedusaResponse<AdminAuctionsResponse>

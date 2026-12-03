@@ -10,8 +10,6 @@ export type UpdatePlatformSettingsWorkflowInput = {
   update: SettingsPatch
 }
 
-// One fixed lock key: the settings table is a singleton, so concurrent first
-// writes must serialise (a second row would make an admin's save invisible).
 const SETTINGS_LOCK_KEY = "platform-settings"
 
 export const updatePlatformSettingsWorkflow = createWorkflow(
@@ -21,8 +19,6 @@ export const updatePlatformSettingsWorkflow = createWorkflow(
 
     const settings = ensureSettingsStep()
 
-    // Step output properties may only be read inside transform, never in the
-    // composition body.
     const updateInput = transform(
       { settings, update: input.update },
       ({ settings, update }) => ({ settings_id: settings.id, update })

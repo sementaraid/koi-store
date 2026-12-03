@@ -23,8 +23,6 @@ export const toFeeCategory = (c: AdminFeeCategory): AdminFeeCategory => ({
   join_fee: c.join_fee,
 })
 
-// The whole table (a handful of rows), cheapest first like plan.md's table.
-// Not created_at: the seeded rows share one timestamp.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<AdminFeeCategoriesResponse>

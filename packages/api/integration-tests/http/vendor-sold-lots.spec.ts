@@ -28,12 +28,9 @@ const statusOf = (p: Promise<unknown>) =>
     (e: HttpError) => e.response.status
   )
 
-// US-051 T-051.1b/T-051.5 (AC2, AC4, AC5, D-052, D-054, D-056): the farmer's
-// sold lots, the winner's masked address and the logged full-address reveal.
 
 const DAY = 24 * 60 * 60 * 1000
 
-// US-052 T-052.1: the real mutation, then a failure, so its compensation runs.
 const failAfterLotFieldsStep = createStep("qa-fail-after-lot-fields", async () => {
   throw new Error("qa: simulated failure after setLotFieldsStep")
 })
@@ -59,7 +56,6 @@ medusaIntegrationTestRunner({
     const auctions = () =>
       getContainer().resolve<AuctionModuleService>(AUCTION_MODULE)
 
-    // A farmer as US-020 leaves one: customer + member on one identity, seller.
     const registerFarm = async () => {
       const container = getContainer()
       const email = `sold-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -100,8 +96,6 @@ medusaIntegrationTestRunner({
       return { seller, customer, vendor, customerHeaders }
     }
 
-    // A winner with some addresses. Only `is_default_shipping` is returned
-    // masked; phone/company are set here so a leak would show.
     const winner = async (
       addresses: {
         is_default_shipping?: boolean
@@ -195,7 +189,6 @@ medusaIntegrationTestRunner({
           winner_customer_id: options.winnerCustomerId ?? null,
           final_price: options.winnerCustomerId ? 1_500_000 : null,
           closed_at: options.winnerCustomerId ? new Date() : null,
-          // D-072: saved when each step is reached.
           shipped_at:
             options.status === "shipped" || options.status === "delivered"
               ? new Date(Date.now() - 60_000)
@@ -228,7 +221,6 @@ medusaIntegrationTestRunner({
           status: "won",
           winnerCustomerId: winnerCustomer.id,
         })
-        // Not sold: open, unsold and cancelled are absent.
         await lot({ auctionId: a, productId: prod.id, status: "open" })
         await lot({ auctionId: a, productId: prod.id, status: "unsold" })
         await lot({ auctionId: a, productId: prod.id, status: "cancelled" })
@@ -241,7 +233,6 @@ medusaIntegrationTestRunner({
           id: won,
           status: "won",
           final_price: 1_500_000,
-          // D-072: closed, nothing paid or shipped yet.
           closed_at: expect.any(String),
           paid_at: null,
           shipped_at: null,
@@ -254,8 +245,6 @@ medusaIntegrationTestRunner({
           auction: { id: a, delivery_method: "courier" },
         })
 
-        // D-052 / D-056: no phone, email, customer id, street or postal code —
-        // keys or values.
         const body = JSON.stringify(res.data)
         for (const secret of [
           WINNER_PHONE,
@@ -335,7 +324,6 @@ medusaIntegrationTestRunner({
         const winnerCustomer = await winner([])
         const a = await auction(seller.id)
         const prod = await p(`old${Math.random().toString(36).slice(2, 6)}`)
-        // `paid` status from before US-108 saved a date: no paid_at column value.
         const lotId = await lot({
           auctionId: a,
           productId: prod.id,
@@ -383,7 +371,6 @@ medusaIntegrationTestRunner({
         )
         expect((byId.get(nonDefaultLot) as { winner: { address: unknown } }).winner.address).toBeNull()
         expect((byId.get(noAddressLot) as { winner: { address: unknown } }).winner.address).toBeNull()
-        // The name is still there.
         expect(
           (byId.get(noAddressLot) as { winner: { name: string } }).winner.name
         ).toEqual("Siti Rahmawati")
@@ -446,7 +433,6 @@ medusaIntegrationTestRunner({
         ).toEqual(400)
       })
 
-      // v5 BE-2: status and auction filters, and `count` follows them.
       it("filters by status (one or many) and auction_id, with a matching count", async () => {
         const farmerA = await registerFarm()
         const farmerB = await registerFarm()
@@ -480,16 +466,13 @@ medusaIntegrationTestRunner({
         expect(both.data.count).toEqual(1)
         expect(ids(both.data)).toEqual([won])
 
-        // Another seller's auction lists nothing.
         const foreign = await get(`auction_id=${aB}`)
         expect(foreign.data).toMatchObject({ count: 0, lots: [] })
 
-        // Not a sold-lot status: 400.
         expect(await statusOf(get("status=open"))).toEqual(400)
       })
     })
 
-    // v5 BE-1: the farmer's auction list carries a per-auction summary.
     describe("auctions list summary", () => {
       it("returns lot previews, max price, sold/unsold counts and bid count per auction", async () => {
         const { seller, vendor } = await registerFarm()
@@ -521,14 +504,12 @@ medusaIntegrationTestRunner({
             .then(([row]) => row.id)
         const sold = await mk(p1.id, "won", "Kohaku", 2_500_000)
         const unsold = await mk(p2.id, "unsold", "Sanke", 1_000_000)
-        // D-050: a cancelled lot's price and bids are not counted.
         const cancelled = await mk(p2.id, "cancelled", null, 9_000_000)
         await auctions().createBids([
           { lot_id: sold, customer_id: "cus_a", amount: 2_000_000, source: "web" },
           { lot_id: sold, customer_id: "cus_b", amount: 2_500_000, source: "web" },
           { lot_id: cancelled, customer_id: "cus_c", amount: 9_000_000, source: "web" },
         ])
-        // US-072: a removed bid never counts.
         await auctions().createBids([
           {
             lot_id: sold,
@@ -633,7 +614,6 @@ medusaIntegrationTestRunner({
         expect(rows[0].actor_id).toBeTruthy()
         expect(new Date(rows[0].created_at).getTime()).toBeGreaterThanOrEqual(before - 1000)
 
-        // A second reveal writes a second row: every reveal is recorded.
         await api.post(
           `/vendor/sold-lots/${lotId}/reveal`,
           { field: "shipping_address" },
@@ -706,9 +686,6 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // US-108 AC7 (D-079): the farmer no longer reports a non-paying winner;
-    // the admin raises it from the payment queue. The write route is gone, so
-    // 404 for every caller and the lot stays `won` with no report row.
     describe("report", () => {
       it("has no report route: 404 for a member, 401 for a customer token, no row", async () => {
         const farmer = await registerFarm()
@@ -727,7 +704,6 @@ medusaIntegrationTestRunner({
           )
 
         expect(await report(farmer.vendor)).toEqual(404)
-        // Medusa's /vendor auth refuses a customer actor before routing.
         expect(await report(farmer.customerHeaders)).toEqual(401)
         expect((await auctions().retrieveLot(lotId)).status).toEqual("won")
 
@@ -740,9 +716,6 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // US-108 AC4 (D-068): the farmer no longer marks a lot paid; an admin
-    // confirms the winner's transfer instead. The route is gone, so 404, and
-    // the lot stays `won`.
     describe("paid", () => {
       it("has no mark-paid route: 404 and the lot stays won", async () => {
         const farmer = await registerFarm()
@@ -763,7 +736,6 @@ medusaIntegrationTestRunner({
         expect((await auctions().retrieveLot(lotId)).status).toEqual("won")
       })
 
-      // D-072: the farmer's row carries the paid date the admin confirm saves.
       it("returns paid_at null before the admin confirms, the ISO date after (AC4, D-072)", async () => {
         const farmer = await registerFarm()
         const winnerCustomer = await winner([])

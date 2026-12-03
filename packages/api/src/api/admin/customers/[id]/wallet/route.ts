@@ -11,8 +11,6 @@ import type { AdminGetCustomerWalletParamsType } from "./validators"
 
 export type AdminCustomerWalletResponse = StoreWalletResponse
 
-// US-013: the correction screen's view of one customer's balance and history,
-// newest first. Read-only; a customer without a wallet gets the empty response.
 export const GET = async (
   req: AuthenticatedMedusaRequest<AdminGetCustomerWalletParamsType>,
   res: MedusaResponse<AdminCustomerWalletResponse>

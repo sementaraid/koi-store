@@ -7,28 +7,6 @@ import {
   isPiiEncrypted,
 } from "../utils/pii-crypto"
 
-/*
- * US-092 T-092.6 (D-043): one-off in-place encryption of the plaintext PII rows
- * written before T-092.1's write path existed.
- *
- * D-043 names the wallet and top-up tables, but neither holds PII: `wallet`
- * has only an id, `wallet_transaction` holds type/amount/reference/created_by
- * and `topup_request` holds a private file key, `reason` and `reviewed_by`.
- * None of those is a NIK, a bank account or a phone, so there is nothing to
- * encrypt there. The fields that do carry plaintext are the ones below, taken
- * from the PII_FIELDS list the write path and the response decryptor share.
- *
- * Read, encrypt in place, update by id (no temp table, no plaintext in logs),
- * then re-read and fail if any plaintext is left. Idempotent: already-envelope
- * values are skipped by the filter and by `encryptPii`, so a second run changes
- * 0 rows.
- *
- *   bun run encrypt:pii dry-run   # counts only, writes nothing
- *   bun run encrypt:pii           # encrypt in place
- *
- * `--dry-run` as a flag is rejected by the Medusa CLI ("Unknown arguments"), so
- * the rehearsal uses the positional `dry-run` the CLI passes through.
- */
 
 export const PII_TARGETS = [
   { table: "seller", columns: ["phone"] },
@@ -39,7 +17,6 @@ export const PII_TARGETS = [
   { table: "seller_custom_fields", columns: ["ktp_nik"] },
   { table: "customer", columns: ["phone"] },
   { table: "customer_address", columns: ["phone"] },
-  // D-062: Medusa's address snapshots, written before T-092.10's write path.
   { table: "cart_address", columns: ["phone"] },
   { table: "order_address", columns: ["phone"] },
   { table: "fulfillment_address", columns: ["phone"] },
@@ -53,9 +30,6 @@ type PgResult = { rows: Record<string, unknown>[] }
 const BATCH = 500
 const ENVELOPE_LIKE = "enc:v1:%"
 
-// Row-level transform, pure and exported for the unit spec. Returns only the
-// columns that change: plaintext becomes ciphertext, an existing envelope and a
-// blank value are left alone (blank stays blank, not null).
 export const encryptColumns = (
   row: Row,
   columns: readonly string[]
@@ -92,7 +66,6 @@ export default async function encryptExistingPii({ container, args }: ExecArgs) 
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
 
-  // Fail before any read or write: a missing or malformed key throws here.
   const probe = "pii-key-self-check"
   if (!isPiiEncrypted(encryptPii(probe)) || decryptPii(probe) !== probe) {
     throw new Error("PII_ENCRYPTION_KEY self-check failed; nothing was written.")
@@ -156,7 +129,6 @@ export default async function encryptExistingPii({ container, args }: ExecArgs) 
     }
   }
 
-  // Verify: re-read every in-scope field; any plaintext left is a failure.
   let remaining = 0
   for (const target of PII_TARGETS) {
     const counts = await plaintextCounts(pg, target)

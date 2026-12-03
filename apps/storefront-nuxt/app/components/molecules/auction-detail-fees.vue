@@ -7,9 +7,6 @@ const props = defineProps<{
   status: 'pending_approval' | 'scheduled' | 'live'
 }>()
 
-// The stored listing_fee is the total charged at submit (D-032). Only show the
-// per-lot multiplication when it agrees with that snapshot; an admin override
-// would make the two differ.
 const perLot = computed(() => {
   if (!props.category || props.auction.fee_override_listing_fee !== null) return null
   if (props.category.listing_fee * props.auction.lots.length !== props.auction.listing_fee) return null

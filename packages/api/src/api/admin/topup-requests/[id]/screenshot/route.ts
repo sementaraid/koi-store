@@ -5,10 +5,6 @@ import type {
 } from "@medusajs/framework/http"
 import { sendPrivateImage } from "../../../../utils/private-image"
 
-// US-011 fix: transfer screenshots are personal financial data. The file is
-// uploaded with access "private" and never exposed as a URL; admins stream it
-// here (admin token required by Medusa's /admin auth) when reviewing US-012.
-// 404 for an unknown request or a file the provider no longer has.
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse

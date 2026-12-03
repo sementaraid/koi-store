@@ -18,9 +18,6 @@ import { setLotFieldsStep } from "../../src/workflows/steps/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-091 T-091.1a (AC1, D-035, D-050, D-055): the admin cancels an `open` lot
-// with a written reason. `open → cancelled`, the reason saved, no winner, no
-// bid touched, end_time untouched; every other status is a 409.
 
 const DAY = 24 * 60 * 60 * 1000
 const OB = 100_000
@@ -60,7 +57,6 @@ const jwt = (
   )
 }
 
-// The real lot write, then a failure, so its compensation runs.
 const failAfterCancelStep = createStep("qa-fail-after-cancel", async () => {
   throw new Error("qa: simulated failure after the lot write")
 })
@@ -171,7 +167,6 @@ medusaIntegrationTestRunner({
       return rows
     }
 
-    // A live auction, an open lot, and bids 100/150 with the price at 150.
     const ready = async () => {
       const [first, second] = await Promise.all([customer(), customer()])
       const event = await auction()
@@ -255,9 +250,7 @@ medusaIntegrationTestRunner({
       expect(stored.cancel_reason).toEqual("Ikan sakit.")
       expect(stored.winner_customer_id).toBeNull()
       expect(stored.final_price).toBeNull()
-      // end_time never written.
       expect(new Date(stored.end_time).getTime()).toEqual(before)
-      // The bid rows are kept, untouched.
       expect(await bidCount(seeded.id)).toEqual(bids.length)
     })
 
@@ -300,9 +293,7 @@ medusaIntegrationTestRunner({
       await auctions().createLotParticipants([
         { lot_id: seeded.id, customer_id: "cus_a", paid_join_fee: 100_000 },
         { lot_id: seeded.id, customer_id: "cus_b", paid_join_fee: 100_000 },
-        // Rp0: no charge row, so no refund.
         { lot_id: seeded.id, customer_id: "cus_c", paid_join_fee: 0 },
-        // Another lot: never refunded by this cancel.
         { lot_id: other.id, customer_id: "cus_d", paid_join_fee: 100_000 },
       ])
       await wallets().createWalletTransactions([
@@ -354,9 +345,6 @@ medusaIntegrationTestRunner({
         })
         const res = await failure(cancel(seeded.id))
         expect(res.status).toEqual(409)
-        // Medusa's handler replaces a CONFLICT code and message with its own
-        // (stock behaviour, same as the claim and bid guards), so HTTP carries
-        // `invalid_state_error`; the step's `lot_not_cancellable` is internal.
 
         const stored = await lotById(seeded.id)
         expect(stored.status).toEqual(status)

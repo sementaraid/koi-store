@@ -19,12 +19,6 @@ import deleteClaimVideos from "../../src/jobs/delete-claim-videos"
 
 jest.setTimeout(120 * 1000)
 
-// US-061 T-061.1 (AC1, D-018, D-027, D-038, D-058): the daily cleanup job
-// deletes the private video of a claim closed more than 30 days ago
-// (`confirmed` by `confirmed_at`, `rejected` by `decided_at`) and sets
-// `video_deleted_at`; the claim row stays, `has_video` flips to false on the
-// three read surfaces, a re-run changes nothing, a missing file or one failed
-// row does not stop the batch, and no money moves.
 
 const DAY = 24 * 60 * 60 * 1000
 const VIDEO = Buffer.from("fake-mp4-bytes-for-the-claim-cleanup")
@@ -70,7 +64,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A farmer as US-020 leaves one (customer + member + seller).
     const registerFarm = async () => {
       const container = getContainer()
       const email = `claim-cleanup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -125,7 +118,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A `delivered` lot under the winner, as US-053 leaves one.
     const lot = async (sellerId: string, winnerId: string) => {
       const [event] = await auctions().createAuctions([
         {
@@ -158,9 +150,6 @@ medusaIntegrationTestRunner({
       return row.id
     }
 
-    // One private file + one claim row, as the open-claim POST leaves them.
-    // `closedAgoMs` sets `confirmed_at` for `confirmed` and `decided_at` for
-    // `rejected` (the timestamps D-027/D-038 close a claim with).
     const seedClaim = async (options: {
       sellerId: string
       customerId: string
@@ -301,7 +290,6 @@ medusaIntegrationTestRunner({
       expect(await fileExists(fileKey)).toBe(false)
       const after = await rowById(claim.id)
       expect(new Date(after.video_deleted_at as string).getTime()).toBeGreaterThan(0)
-      // The row survives with every other column unchanged.
       expect(after.id).toEqual(before.id)
       expect(after.status).toEqual("confirmed")
       expect(after.lot_id).toEqual(before.lot_id)
@@ -367,7 +355,6 @@ medusaIntegrationTestRunner({
           customerId: buyer.id,
           status,
         })
-        // Old in every column the job could look at.
         await moderation().updateClaims([
           {
             id: claim.id,
@@ -450,7 +437,6 @@ medusaIntegrationTestRunner({
         closedAgoMs: CLAIM_VIDEO_RETENTION_MS + DAY,
       })
 
-      // One failure in the mark step; the job's per-id try/catch must swallow it.
       const spy = jest
         .spyOn(moderation(), "updateClaims")
         .mockRejectedValueOnce(new Error("qa: simulated update failure"))
@@ -461,7 +447,6 @@ medusaIntegrationTestRunner({
       const after = await Promise.all([rowById(first.claim.id), rowById(second.claim.id)])
       expect(after.filter((row) => row.video_deleted_at !== null)).toHaveLength(1)
 
-      // A later run cleans the row the failure left behind.
       await deleteClaimVideos(getContainer())
       const settled = await Promise.all([
         rowById(first.claim.id),

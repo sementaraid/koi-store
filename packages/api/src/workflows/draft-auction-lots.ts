@@ -23,10 +23,6 @@ export type AddDraftLotsWorkflowInput = {
   lots: CreateAuctionLotInput[]
 }
 
-// US-031 task note (D-032): a rejected auction is a draft again and the farmer
-// may change its lot set. Same shape as create-auction: one Mercur product per
-// lot, then the lot rows. The US-015 limits apply to the new total. Fees are
-// not touched here; submit recomputes them.
 export const addDraftLotsWorkflow = createWorkflow(
   "add-draft-lots",
   function (input: AddDraftLotsWorkflowInput) {
@@ -80,7 +76,6 @@ export const addDraftLotsWorkflow = createWorkflow(
           ob: lot.ob,
           kb: lot.kb,
           end_ms: draft.end_ms,
-          // US-105 (D-081): same fields as create.
           variety: lot.variety,
           size_cm: lot.size_cm,
           age: lot.age ?? null,
@@ -106,7 +101,6 @@ export type RemoveDraftLotWorkflowInput = {
   lot_id: string
 }
 
-// US-031 task note (D-032): remove one lot from a draft.
 export const removeDraftLotWorkflow = createWorkflow(
   "remove-draft-lot",
   function (input: RemoveDraftLotWorkflowInput) {

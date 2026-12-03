@@ -7,8 +7,6 @@ const PAGE = 50
 
 type Query = Omit<RemoteQueryFunction, symbol>
 
-// Ids are read page by page first, then processed: closing removes a row from
-// the filter, which would shift offset paging.
 async function collectIds(
   query: Query,
   entity: "lot" | "auction",
@@ -29,11 +27,6 @@ async function collectIds(
   }
 }
 
-// US-050 T-050.2 (AC1): every minute, close each `open` lot whose end_time
-// (extended by US-043) has passed, then close each `live` auction with no open
-// lot left. Both workflows re-check under their lock, so a re-run or an
-// overlapping tick changes nothing. One failure is logged and the rest run.
-// No money moves at close (escrow parked, owner 2026-11-16).
 export default async function closeLots(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)

@@ -1,11 +1,6 @@
 import type { Handler } from "../handler"
 import { fail, run } from "../cli"
 
-/**
- * Plan R9: `bun install` with NODE_AUTH_TOKEN from the env file. `.npmrc`
- * reads it to fetch @sementaraid packages from GitHub Packages (D-082).
- * Only that one value is passed on; installs need nothing else.
- */
 export const setup: Handler = async ({ env, values }) => {
   const token = values.NODE_AUTH_TOKEN
   if (!token) {

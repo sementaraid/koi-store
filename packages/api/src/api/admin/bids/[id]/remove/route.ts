@@ -30,17 +30,11 @@ type BidRow = {
 
 type LotRow = { id: string; current_price: number; end_time: Date | string }
 
-// US-072 T-072.1a (AC1–AC3, D-002, D-024, D-055): the admin removes one bid
-// with a written reason. Admin auth is Medusa's /admin guard. The bid → lot
-// lookup runs first, so the workflow's `lot:<id>` lock key exists before any
-// guard. The row is never deleted; `current_price` is recomputed from the
-// remaining bids (or OB), and end_time is untouched.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminRemoveBidType>,
   res: MedusaResponse<AdminRemoveBidResponse>
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  // A bid never changes lots, so this read cannot go stale.
   const {
     data: [bid],
   } = await query.graph({
@@ -61,7 +55,6 @@ export const POST = async (
     },
   })
 
-  // Re-read so the envelope carries the stored values, not the step's objects.
   const {
     data: [storedBid],
   } = await query.graph({

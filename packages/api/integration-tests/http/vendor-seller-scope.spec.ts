@@ -7,20 +7,6 @@ import { createSellerAccountWorkflow } from "@mercurjs/core/workflows"
 
 jest.setTimeout(120 * 1000)
 
-// US-092 T-092.2a. `isVendorSelfPath` skips the mask for every
-// `/vendor/sellers*` request (path-based, not identity-based). This spec proves
-// Mercur's own vendor seller routes bind `:id` to `req.seller_context` (the
-// `x-seller-id` header checked against the member's seller_member rows), so a
-// farmer can never read another farmer's record and the path skip cannot leak.
-//
-// Mercur 2.3.7 (read in node_modules, not modified):
-// - api/middlewares.js `/vendor/*` → ensureSellerMiddleware (except
-//   `/vendor/sellers` and `/vendor/sellers/select`): requires `x-seller-id`,
-//   checks seller_member for {seller_id, member_id}, sets `req.seller_context`.
-// - api/utils/ensure-seller-scope-middleware.js ensureSellerIdParamMiddleware:
-//   `req.params.id !== req.seller_context.seller_id` → NOT_FOUND.
-// - It is registered on every GET/POST `/vendor/sellers/:id...` matcher in
-//   api/vendor/sellers/middlewares.js.
 
 type HttpError = { response: { status: number } }
 const statusOf = (p: Promise<unknown>) =>
@@ -46,7 +32,6 @@ medusaIntegrationTestRunner({
     const pg = () => getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
 
     beforeAll(async () => {
-      // migrationOnly mode skips the Custom Fields loader.
       await pg().raw(`
         CREATE TABLE IF NOT EXISTS "seller_custom_fields" (
           "id" varchar(255) not null,
@@ -117,8 +102,6 @@ medusaIntegrationTestRunner({
       const a = await createFarm()
       const b = await createFarm()
 
-      // A's token, A's own x-seller-id, B's id in the path:
-      // ensureSellerIdParamMiddleware → NOT_FOUND (404).
       const crossOwnHeader = await api
         .get(`/vendor/sellers/${b.sellerId}?fields=id,phone,*payment_details`, {
           headers: a.vendor,
@@ -130,8 +113,6 @@ medusaIntegrationTestRunner({
       expect(crossOwnHeader.response.status).toEqual(404)
       expectNoPii(crossOwnHeader.response.data ?? {}, b)
 
-      // A's token, B's id in the header too: seller_member membership check in
-      // ensureSellerMiddleware → NOT_ALLOWED, which Medusa maps to 400.
       const crossHeader = await api
         .get(`/vendor/sellers/${b.sellerId}`, {
           headers: { authorization: a.memberAuth, "x-seller-id": b.sellerId },
@@ -143,7 +124,6 @@ medusaIntegrationTestRunner({
       expect(crossHeader.response.status).toEqual(400)
       expectNoPii(crossHeader.response.data ?? {}, b)
 
-      // The self-id is the only id that resolves — and it resolves to A.
       expect(
         await statusOf(
           api.get(`/vendor/sellers/${a.sellerId}`, { headers: a.vendor })
@@ -167,7 +147,6 @@ medusaIntegrationTestRunner({
         payment_details: { holder_name: a.holder, account_number: a.account },
       })
 
-      // The list route is scoped by member_id; it must not carry B's values.
       const b = await createFarm()
       const list = await api.get("/vendor/sellers", {
         headers: { authorization: a.memberAuth },
@@ -180,8 +159,6 @@ medusaIntegrationTestRunner({
     it("rejects a member token with no x-seller-id (Mercur behaviour, documented)", async () => {
       const a = await createFarm()
 
-      // ensureSellerMiddleware: NOT_ALLOWED, which Medusa maps to 400,
-      // "x-seller-id header is required for vendor routes". Not changed by Koi.
       const status = await statusOf(
         api.get(`/vendor/sellers/${a.sellerId}`, {
           headers: { authorization: a.memberAuth },

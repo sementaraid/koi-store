@@ -13,9 +13,6 @@ import type { AdminRejectTopupRequestType } from "../../validators"
 
 export type AdminRejectTopupRequestResponse = { request: AdminTopupRequest }
 
-// US-012 AC2, AC3: reject a pending request. One workflow: lock the request,
-// store the reason the customer reads and flip it to rejected (409 if it is no
-// longer pending). No ledger row is appended.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminRejectTopupRequestType>,
   res: MedusaResponse<AdminRejectTopupRequestResponse>
@@ -29,8 +26,6 @@ export const POST = async (
     },
   })
 
-  // The workflow's step output is the updated row; re-read so the response
-  // carries the customer block the list route uses, from one serializer.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [row],

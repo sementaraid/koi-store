@@ -15,13 +15,9 @@ import {
 export type GiveStrikeWorkflowInput = StrikeSubjectInput & {
   reason_type: StrikeReasonType
   reason: string
-  // req.auth_context.actor_id, never the body (D-041).
   admin_id: string
 }
 
-// US-059 T-059.1a (AC1, AC2, D-041, D-058): resolve the subject → lock the
-// customer's strike set → insert → recompute the derived ban. No money, no
-// ledger row, no seller suspend.
 export const giveStrikeWorkflow = createWorkflow(
   "give-strike",
   function (input: GiveStrikeWorkflowInput) {

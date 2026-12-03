@@ -1,7 +1,5 @@
 import type { StrikeReasonType } from "../../../modules/moderation/models/strike"
 
-// US-059 (D-041, D-042, D-045): the strike row the admin sees. No phone, NIK or
-// bank field exists on the model, and none is ever selected.
 export type AdminStrikeRow = {
   id: string
   customer_id: string
@@ -19,7 +17,6 @@ export type AdminStrikeBan = { active_count: number; banned: boolean }
 
 export type AdminStrikeResult = { strike: AdminStrikeRow; ban: AdminStrikeBan }
 
-// D-042/D-045: no phone, NIK or bank column is ever selected.
 export const STRIKE_FIELDS = [
   "id",
   "customer_id",

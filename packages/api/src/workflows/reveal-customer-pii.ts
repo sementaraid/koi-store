@@ -3,14 +3,10 @@ import { createPiiRevealAuditStep, readCustomerPhoneStep } from "./steps/pii-rev
 
 export type RevealCustomerPiiWorkflowInput = {
   customer_id: string
-  // From req.auth_context, never the body.
   actor_type: string
   actor_id: string
 }
 
-// US-070 T-070.1b (D-042): the only way to a customer's full phone. The read
-// and the audit row are one workflow; the value is returned only after the row
-// is written, so no reveal goes unlogged.
 export const revealCustomerPiiWorkflow = createWorkflow(
   "reveal-customer-pii",
   function (input: RevealCustomerPiiWorkflowInput) {

@@ -18,10 +18,6 @@ import { createFarmerRatingStep } from "../../src/workflows/steps/farmer-rating"
 
 jest.setTimeout(120 * 1000)
 
-// US-057 T-057.1 AC1 (mvp-Q48, D-042/D-045, D-055, D-058): the lot's winner
-// rates the farmer once, from `shipped` on (`shipped`/`delivered`/`claimed`).
-// Another customer is 404; every rule is a 409/400 and writes no row. The
-// response carries no rater id, phone, email, NIK or address. No money moves.
 
 const WINNER_PHONE = "+6281111222333"
 const WINNER_EMAIL_DOMAIN = "rater-secret.test"
@@ -49,7 +45,6 @@ const statusOf = (p: Promise<unknown>) =>
     (e: HttpError) => e.response.status
   )
 
-// The real insert, then a failure, so its compensation runs.
 const failAfterRatingStep = createStep("qa-fail-after-rating", async () => {
   throw new Error("qa: simulated failure after createFarmerRatingStep")
 })
@@ -111,9 +106,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A closed auction with one lot in the given status, won by `winner`.
-    // The shipped/paid routes are parked, so the spec seeds through the
-    // module service (same shape as won-lot-claims.spec.ts).
     const wonLot = async (
       status: LotStatus,
       winnerId: string,
@@ -200,7 +192,6 @@ medusaIntegrationTestRunner({
         stars: 5,
         comment: "Ikan sehat, pengiriman cepat.",
       })
-      // D-058: a rating moves no money and writes no ledger row.
       expect(await wallet().listWalletTransactions({})).toHaveLength(
         ledgerBefore.length
       )
@@ -290,7 +281,6 @@ medusaIntegrationTestRunner({
       expect(await attempt({ stars: 2.5 })).toEqual(400)
       expect(await attempt({ comment: "tanpa bintang" })).toEqual(400)
       expect(await attempt({ stars: 5, comment: "x".repeat(301) })).toEqual(400)
-      // Strict: an unknown key is refused.
       expect(await attempt({ stars: 5, seller_id: "sel_other" })).toEqual(400)
 
       expect(await rowsFor(lotId)).toHaveLength(0)
@@ -356,8 +346,6 @@ medusaIntegrationTestRunner({
       expect(await rowsFor(lotId)).toHaveLength(0)
     })
 
-    // US-057 T-057.1b AC2: the public farm-page aggregate. Read only, publishable
-    // key only; a non-`open` seller is 404 like `GET /store/sellers`.
     const sellerModule = () =>
       getContainer().resolve<{
         createSellers: (data: Record<string, unknown>[]) => Promise<
@@ -398,7 +386,6 @@ medusaIntegrationTestRunner({
       return row
     }
 
-    // Direct insert: the aggregate wants several rows with a known order.
     const seedRating = async (input: {
       seller_id: string
       customer_id: string
@@ -457,13 +444,11 @@ medusaIntegrationTestRunner({
       const res = await getRatings(`seller_id=${seller.id}`)
       expect(res.status).toEqual(200)
       expect(res.data.count).toEqual(3)
-      // (4 + 5 + 4) / 3 = 4.333… → 4.3, a number.
       expect(res.data.average).toEqual(4.3)
       expect(typeof res.data.average).toEqual("number")
       expect(res.data.limit).toEqual(10)
       expect(res.data.offset).toEqual(0)
 
-      // Newest first, and the other seller's rating is absent.
       expect(res.data.ratings.map((r: { stars: number }) => r.stars)).toEqual([
         4, 5, 4,
       ])
@@ -503,7 +488,6 @@ medusaIntegrationTestRunner({
       expect(page.status).toEqual(200)
       expect(page.data.limit).toEqual(1)
       expect(page.data.offset).toEqual(1)
-      // The average and count cover every rating, not just the page.
       expect(page.data.count).toEqual(3)
       expect(page.data.average).toEqual(4)
       expect(page.data.ratings).toHaveLength(1)

@@ -1,6 +1,5 @@
 import { isShillShare, isShillUnpaid } from "../shill"
 
-// US-071 (AC2): both thresholds are inclusive and pinned: >=50% and >=2.
 describe("shill flags", () => {
   it("flags share at exactly 50% and not one bid below", () => {
     expect(isShillShare(5, 10)).toBe(true)

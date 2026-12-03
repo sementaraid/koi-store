@@ -10,7 +10,6 @@ if (!token.value) {
   await navigateTo({ path: ROUTES.login, query: { redirect: ROUTES.farm } }, { replace: true })
 }
 
-// Awaited so the server renders the final branch, not a skeleton the client replaces (hydration).
 const farm = await useFarm()
 const { data: customer, status: customerStatus, refresh: refreshCustomer } = await useFarmRegisterCustomer()
 const { logout } = useAuth()

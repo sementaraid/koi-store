@@ -9,19 +9,6 @@ import type WalletModuleService from "../modules/wallet/service"
 import { encryptPii } from "../utils/pii-crypto"
 import { createCustomerWalletWorkflow } from "../workflows/create-customer-wallet"
 
-/*
- * Dev top-up: gives every customer a wallet with Rp50.000.000 so the join,
- * bid and checkout flows can be exercised without the admin top-up approval.
- *
- * A wallet is created only by `createCustomerWalletWorkflow`, which requires a
- * complete profile (first name, last name, phone). The seeded customers have
- * no phone, so this fills one first — without it no wallet is created and the
- * balance silently stays Rp0.
- *
- * The credit is an appended `adjustment`, never an update: the ledger is
- * append-only (CLAUDE.md invariant). Idempotent per customer, keyed on the
- * adjustment's reference.
- */
 
 const TOP_UP = 50_000_000
 const REASON = "Seed · saldo uji coba"
@@ -45,15 +32,12 @@ export default async function seedBalances({ container }: ExecArgs) {
   })
 
   for (const customer of customers as Row[]) {
-    // The phone column is ciphertext (D-043): test for a stored value, not a
-    // readable one, and encrypt the fallback before writing it.
     if (!customer.phone?.trim()) {
       await customerService.updateCustomers(customer.id, {
         phone: encryptPii(DEFAULT_PHONE),
       })
     }
 
-    // Idempotent: creates the wallet only when the customer has none.
     await createCustomerWalletWorkflow(container).run({
       input: { customer_id: customer.id },
     })

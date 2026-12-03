@@ -3,8 +3,6 @@ import { PLATFORM_SETTINGS_MODULE } from "../../modules/platform-settings"
 import type PlatformSettingsModuleService from "../../modules/platform-settings/service"
 import type { PlatformSettingDTO } from "../../modules/platform-settings/service"
 
-// Single mutation: create the settings row only if the table is empty. The
-// compensation payload is the created id, or null when the row already existed.
 export const ensureSettingsStep = createStep<
   void,
   PlatformSettingDTO,
@@ -25,7 +23,6 @@ export const ensureSettingsStep = createStep<
       created.id
     )
   },
-  // CompensateFn passes `T | undefined` (step never ran → undefined).
   async (createdId: string | null | undefined, { container }) => {
     if (!createdId) {
       return

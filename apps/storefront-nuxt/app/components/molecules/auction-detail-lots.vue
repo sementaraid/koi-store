@@ -9,8 +9,6 @@ const props = defineProps<{
 }>()
 
 const live = computed(() => props.auction.status === 'live')
-// D-046: a scheduled, live or closed auction has public lot pages. Pending and
-// cancelled auctions are never public, so those rows carry no Detail link.
 const publicStatus = computed(() => ['scheduled', 'live', 'closed'].includes(props.auction.status))
 
 const rows = computed(() =>

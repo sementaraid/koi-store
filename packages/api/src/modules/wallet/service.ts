@@ -3,8 +3,6 @@ import { TopupRequest } from "./models/topup-request"
 import { Wallet } from "./models/wallet"
 import { WalletTransaction } from "./models/wallet-transaction"
 
-// Append-only ledger: update/delete are unreachable on purpose. A mistake is
-// fixed with a new `adjustment` transaction (plan.md "Rules").
 const appendOnly = (..._args: unknown[]): never => {
   throw new MedusaError(
     MedusaError.Types.NOT_ALLOWED,
@@ -12,8 +10,6 @@ const appendOnly = (..._args: unknown[]): never => {
   )
 }
 
-// No decorated methods: route types pull this file into the Koi apps' tsc,
-// which has no experimentalDecorators.
 class WalletModuleService extends MedusaService({
   Wallet,
   WalletTransaction,

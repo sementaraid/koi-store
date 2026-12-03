@@ -14,10 +14,6 @@ const PHONE = "+6281211122233"
 const isCiphertext = (value: unknown) =>
   isPiiEncrypted(value) && !String(value).includes(PHONE)
 
-// US-092 T-092.10/T-092.11 (D-062, AC1/AC3). Medusa's own cart, order and
-// stock-location workflows write `phone` into the address snapshots, so the
-// proof is a real write through the real route: ciphertext on disk, plaintext
-// or mask in the response, and never an `enc:v1:` envelope on the wire.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -84,11 +80,6 @@ medusaIntegrationTestRunner({
       phone: PHONE,
     }
 
-    // Mercur patches the store line-item route to require an `offer_id`, and
-    // its complete-cart step rejects an item with no seller or an offer with no
-    // inventory item. All three are orthogonal to the address snapshot, so the
-    // item goes in through the cart module and is linked by SQL (the shape
-    // farm-registration.spec.ts uses). Returns the order id.
     const completeCart = async (
       cartId: string,
       auth: Record<string, string>
@@ -139,8 +130,6 @@ medusaIntegrationTestRunner({
         { provider_id: "pp_system_default" },
         { headers: { ...storeHeaders, ...auth } }
       )
-      // Mercur patches completion to return an order group rather than the
-      // bare order, so the order ids live in the link table.
       const completed = await api.post(
         `/store/carts/${cartId}/complete`,
         {},
@@ -172,8 +161,6 @@ medusaIntegrationTestRunner({
       const stored = await phoneRow("cart_address", cart.shipping_address.id)
       expect(isCiphertext(stored)).toBe(true)
 
-      // T-092.11: the storewide decrypt wrapper turns the envelope back into
-      // the customer's own phone — no `enc:v1:` anywhere in the body.
       const read = await api.get("/store/carts/" + cart.id, { headers: storeHeaders })
       expect(read.data.cart.shipping_address.phone).toEqual(PHONE)
       expect(JSON.stringify(read.data)).not.toContain("enc:v1:")
@@ -211,7 +198,6 @@ medusaIntegrationTestRunner({
         phone: string
       }[]
       expect(isCiphertext(row.phone)).toBe(true)
-      // The copy is verbatim: same envelope as the cart row it came from.
       expect(row.phone).toEqual(
         await phoneRow("cart_address", cart.shipping_address.id)
       )
@@ -239,7 +225,6 @@ medusaIntegrationTestRunner({
       expect(isCiphertext(await phoneRow("stock_location_address", location.address.id))).toBe(
         true
       )
-      // Admins get the mask, never the envelope and never the full value (D-042).
       expect(created.data.stock_location.address.phone).toEqual("+62********233")
       expect(JSON.stringify(created.data)).not.toContain("enc:v1:")
     })
@@ -272,8 +257,6 @@ medusaIntegrationTestRunner({
         { headers: storeHeaders }
       )
       const auth = { authorization: `Bearer ${registered.data.token}` }
-      // Same address, no `phone` key at all: the column is nullable and the
-      // encryption step must pass a missing value through untouched.
       const { phone: _omitted, ...noPhone } = address
       const cartResponse = await api.post(
         "/store/carts",
@@ -309,7 +292,6 @@ medusaIntegrationTestRunner({
       )
       const cart = created.data.cart as { id: string; shipping_address: { id: string } }
 
-      // Simulate a row written before T-092.10.
       await pg().raw(`UPDATE cart_address SET phone = ? WHERE id = ?`, [
         "+6281200000001",
         cart.shipping_address.id,

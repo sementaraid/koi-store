@@ -23,9 +23,6 @@ export type AdminApproveTopupRequestResponse = {
   }
 }
 
-// US-012 AC1, AC3: approve a pending request. One workflow: lock the request,
-// flip it to approved (409 if it is no longer pending), append exactly one
-// positive manual_topup tied to the admin and the bank reference.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminApproveTopupRequestType>,
   res: MedusaResponse<AdminApproveTopupRequestResponse>

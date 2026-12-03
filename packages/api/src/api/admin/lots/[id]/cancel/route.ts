@@ -22,9 +22,6 @@ type LotRow = {
   auction_id: string
 }
 
-// US-091 T-091.1a (AC1, D-002, D-035, D-055): the admin cancels one open lot
-// with a written reason. Admin auth is Medusa's /admin default. 404 for an
-// unknown lot; 409 `lot_not_cancellable` for any status but `open`.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminCancelReasonType>,
   res: MedusaResponse<AdminCancelLotResponse>
@@ -33,7 +30,6 @@ export const POST = async (
     input: { lot_id: req.params.id, reason: req.validatedBody.reason },
   })
 
-  // Re-read so the envelope carries the stored values.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [lot],

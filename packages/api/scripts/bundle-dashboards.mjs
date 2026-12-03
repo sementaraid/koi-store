@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * Bundles the admin and vendor panels into the Medusa build artifact so a host that deploys
- * only `.medusa/server` (for example Medusa Cloud) can serve them statically.
- *
- * Runs after `medusa build` as part of this package's `build` script:
- *  1. expects each panel's production build at apps/<name>/dist — Turborepo produces it first,
- *     because this package declares the panel workspaces as devDependencies (`^build`),
- *  2. verifies the build is servable under its sub-path (assets referenced via /dashboard/…
- *     or /seller/… — a base of "/" would 404 once the backend strips the route prefix),
- *  3. copies each dist into .medusa/server/dashboards/<name>/dist, where medusa-config.ts
- *     resolves it via dashboardAppDir(),
- *  4. removes the workspace-protocol dependencies from the artifact's package.json copy —
- *     `workspace:*` is not installable outside the monorepo and the artifact only needs
- *     the copied dist.
- *
- * In production builds (NODE_ENV=production — Medusa Cloud builds this way) the script fails
- * fast on a missing panel build, a wrong base path, or a missing MERCUR_BACKEND_URL instead
- * of shipping a panel that points at http://localhost:9000 or 404s on its own assets.
- * Outside production it warns and skips the affected panel, so local builds keep working.
- */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,7 +8,6 @@ const repoRoot = path.resolve(apiDir, '../..')
 const artifactDir = path.join(apiDir, '.medusa/server')
 const isProduction = process.env.NODE_ENV === 'production'
 
-// Keep in sync with the admin-ui / vendor-ui module options in medusa-config.ts.
 const PANELS = [
   { name: 'admin', basePath: '/dashboard/' },
   { name: 'vendor', basePath: '/seller/' },
@@ -43,8 +22,6 @@ if (!fs.existsSync(artifactDir)) {
   fail(`${artifactDir} not found — run \`medusa build\` first (the build script chains it).`)
 }
 
-// The panels bake their backend URL at build time (MERCUR_BACKEND_URL → __BACKEND_URL__).
-// Refuse to ship a production bundle that silently targets the localhost default.
 if (isProduction && !process.env.MERCUR_BACKEND_URL) {
   fail(
     'NODE_ENV=production but MERCUR_BACKEND_URL is not set — the panels would target ' +
@@ -91,9 +68,6 @@ for (const panel of PANELS) {
   console.log(`[bundle-dashboards] ${panel.name}: apps/${panel.name}/dist -> ${path.relative(apiDir, target)}`)
 }
 
-// `medusa build` copies this package.json verbatim into the artifact. Strip workspace-protocol
-// dependencies — they exist only so the panel sources travel with this package (Turborepo
-// pruning follows the workspace dependency graph), and they cannot be installed from a registry.
 const artifactPkgPath = path.join(artifactDir, 'package.json')
 const artifactPkg = JSON.parse(fs.readFileSync(artifactPkgPath, 'utf8'))
 for (const field of ['dependencies', 'devDependencies']) {

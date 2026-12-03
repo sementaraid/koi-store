@@ -128,7 +128,6 @@ medusaIntegrationTestRunner({
         const list = await api.get("/admin/fee-categories", auth)
         expect(list.data.fee_categories.map((c: { id: string }) => c.id)).not.toContain(id)
 
-        // A deleted name can be reused (unique index covers live rows only).
         expect(
           await statusOf(
             api.post("/admin/fee-categories", { name: "Jumbo", listing_fee: 1, join_fee: 1 }, auth)
@@ -181,9 +180,6 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // US-030 AC1/AC4: the farmer's read of the same table. `/vendor/*` is
-    // authenticated for the member actor by Mercur's catch-all; `x-seller-id`
-    // is required by `ensureSellerMiddleware`. Pending farms may read.
     describe("/vendor/fee-categories", () => {
       const registerFarm = async () => {
         const container = getContainer()
@@ -245,7 +241,6 @@ medusaIntegrationTestRunner({
             ...category,
           }))
         )
-        // No admin-only field leaks into the farmer response.
         for (const category of response.data.fee_categories) {
           expect(Object.keys(category).sort()).toEqual([
             "id",

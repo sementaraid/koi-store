@@ -57,8 +57,6 @@ const walletKeterangan = (transaction: WalletTransaction, bankName: string | nul
     : transactionLabel(transaction.type)
 }
 
-// An approved request already has its ledger credit, so only pending and
-// rejected requests join the ledger rows. Otherwise one top-up lists twice.
 export const mergeWalletHistory = (
   transactions: WalletTransaction[],
   requests: TopupRequest[],
@@ -89,7 +87,6 @@ export const mergeWalletHistory = (
   )
 }
 
-// Sum over the loaded page of requests (limit 20), not a server total.
 export const pendingTopupTotal = (requests: TopupRequest[]) =>
   requests.reduce((sum, request) => (request.status === 'pending' ? sum + request.amount : sum), 0)
 

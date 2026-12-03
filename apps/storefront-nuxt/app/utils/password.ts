@@ -1,7 +1,6 @@
 export type NewPasswordInput = { password: string; confirm: string }
 
 export const validateForgotEmail = (email: string): string | undefined =>
-  // Reuse the login email rules; the password half is a placeholder.
   validateLogin({ email, password: '-' }).email
 
 export const validateNewPassword = ({ password, confirm }: NewPasswordInput): FieldErrors<NewPasswordInput> => {

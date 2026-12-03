@@ -5,22 +5,6 @@ import { AUCTION_MODULE } from "../modules/auction"
 import type AuctionModuleService from "../modules/auction/service"
 import { confirmLotPaymentWorkflow } from "../workflows/confirm-lot-payment"
 
-/*
- * One-off demo data (owner-approved 2026-11-26) on the shared dev/prod DB.
- *
- * US-105 (D-081): fills the koi's own fields on three lots of the live Sakura
- * auction, so /lelang shows a real variety/size/age/certificate set next to a
- * lot with none (Hi Utsuri, left untouched). US-108/US-110: confirms the
- * winner's payment on the Showa lot once, which creates its one `pending`
- * payout.
- *
- * Direct module writes for the koi fields, like seed-lots.ts: descriptive demo
- * data on an existing lot, no fee, no ledger, no guard to run. The payment
- * confirm goes through its workflow as always.
- *
- * Idempotent: a field already at its target value is not written, and a lot
- * that is no longer `won` (or already has a payout) is not confirmed again.
- */
 
 type KoiField =
   | "variety"
@@ -47,7 +31,6 @@ const FIELDS: KoiField[] = [
   "video_url",
 ]
 
-// D-081 strings exactly.
 const LOTS: LotPlan[] = [
   {
     title: "Sanke Yonsai · 55 cm",
@@ -90,7 +73,6 @@ const LOTS: LotPlan[] = [
       video_url: null,
     },
   },
-  // Left untouched on purpose: the "no koi data yet" example.
   { title: "Hi Utsuri Gosai · 62 cm", fields: {} },
 ]
 
@@ -132,7 +114,6 @@ export default async function demoKoiFields({ container }: ExecArgs) {
   const before = await readLots()
   const payoutsBefore = await readPayouts()
 
-  // --- 1. Koi fields --------------------------------------------------------
   let changed = 0
   for (const plan of LOTS) {
     const matches = before.filter((lot) => lot.product?.title === plan.title)
@@ -169,7 +150,6 @@ export default async function demoKoiFields({ container }: ExecArgs) {
     }
   }
 
-  // --- 2. Confirm the winner's payment once --------------------------------
   const showaLot = before.find((lot) => lot.id === SHOWA_LOT_ID)
   if (!showaLot) {
     throw new Error(`Lot ${SHOWA_LOT_ID} not found.`)
@@ -210,7 +190,6 @@ export default async function demoKoiFields({ container }: ExecArgs) {
     )
   }
 
-  // --- 3. Read-only verification -------------------------------------------
   const after = await readLots()
   const payoutsAfter = await readPayouts()
   const failures: string[] = []

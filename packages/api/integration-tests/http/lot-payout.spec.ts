@@ -24,16 +24,12 @@ import { maskName } from "../../src/utils/mask"
 
 jest.setTimeout(180 * 1000)
 
-// US-110 (AC1–AC6, D-069, D-074, D-075, D-078): the payout created with the
-// winner's confirmed payment, the arrival-proof and 3-day due paths, the claim
-// hold/refund/replacement rules, the admin queue and the recorded transfer.
 
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
 const OB = 1_000_000
 const FINAL = 1_500_000
 
-// 1x1 PNG.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
@@ -58,7 +54,6 @@ const failure = (p: Promise<unknown>) =>
     (e: { response: HttpResponse }) => e.response
   )
 
-// The real due write, then a failure, so its compensation runs.
 const failAfterApplyDueStep = createStep(
   "qa-fail-after-apply-payout-due",
   async () => {
@@ -145,8 +140,6 @@ medusaIntegrationTestRunner({
 
     const query = () => getContainer().resolve(ContainerRegistrationKeys.QUERY)
 
-    // One lot in its own closed auction. Status/timestamps are chosen by the
-    // test so the due rules can be exercised without waiting.
     const lot = async (
       status: LotStatus,
       opts: {
@@ -331,7 +324,6 @@ medusaIntegrationTestRunner({
           status: "pending",
         })
 
-        // A second confirm is refused and still one row.
         const again = await failure(
           api.post(`/admin/lots/${lotId}/confirm-payment`, {}, { headers: admin })
         )
@@ -361,7 +353,6 @@ medusaIntegrationTestRunner({
         const row = await stored(payout.id)
         expect(row.arrival_proof_file_key).toMatch(/^private-/)
         expect(row.arrival_proof_uploaded_at).toBeTruthy()
-        // Not due yet: the lot is `shipped`, so the claim window has not begun.
         expect(row.status).toEqual("pending")
         expect(JSON.stringify(res.data)).not.toContain("private-")
 
@@ -375,7 +366,6 @@ medusaIntegrationTestRunner({
         expect(detailLot.arrival_proof.uploaded_at).toEqual(expect.any(String))
         expect(JSON.stringify(detail.data)).not.toContain("private-")
 
-        // A second upload is refused.
         const second = await failure(uploadProof(lotId))
         expect(second.status).toEqual(409)
       })
@@ -405,7 +395,6 @@ medusaIntegrationTestRunner({
       })
 
       it("makes the payout due once the claim window has passed (D-074)", async () => {
-        // Delivered 5 hours ago with the default 4-hour window.
         const lotId = await lot("delivered", {
           shippedAt: new Date(Date.now() - DAY),
           deliveredAt: new Date(Date.now() - 5 * HOUR),
@@ -429,7 +418,6 @@ medusaIntegrationTestRunner({
         expect((await uploadProof(lotId)).status).toEqual(201)
         expect((await stored(payout.id)).status).toEqual("pending")
 
-        // Move the delivery time past the window (the job uses the real clock).
         await auctions().updateLots([
           { id: lotId, delivered_at: new Date(Date.now() - 5 * HOUR) },
         ])
@@ -458,7 +446,6 @@ medusaIntegrationTestRunner({
         expect(second.status).toEqual("due")
         expect(new Date(second.due_at as string).toISOString()).toEqual(dueAt)
 
-        // Two days after shipping is not due yet.
         const earlyLot = await lot("shipped", {
           shippedAt: new Date(Date.now() - 2 * DAY),
         })
@@ -468,8 +455,6 @@ medusaIntegrationTestRunner({
       })
 
       it("restores status, due_reason and due_at when a later step fails", async () => {
-        // A pending payout can carry stale due fields (the bug this guards
-        // against); the failed due write must put all three back exactly.
         const previousDueAt = new Date("2026-11-20T03:00:00.000Z")
         const lotId = await lot("shipped", {
           shippedAt: new Date(Date.now() - 4 * DAY),
@@ -567,7 +552,6 @@ medusaIntegrationTestRunner({
         await markPayoutsDue(getContainer())
         expect((await stored(payout.id)).status).toEqual("pending")
 
-        // The replacement is resolved; the winner uploads its proof.
         await moderation().updateClaims([
           {
             id: claim.id,
@@ -626,7 +610,6 @@ medusaIntegrationTestRunner({
           due_reason: "shipped_3_days",
           overdue: true,
         })
-        // No bank or winner id field leaks.
         expect(JSON.stringify(res.data)).not.toContain(winner.id)
         expect(JSON.stringify(res.data)).not.toContain("account_number")
 
@@ -643,17 +626,14 @@ medusaIntegrationTestRunner({
       })
 
       it("flags refund_eligible only where the refund route would accept (AC6, D-075)", async () => {
-        // A paid lot the farmer never shipped.
         const neverShipped = await lot("paid")
         await createPayout(neverShipped)
 
-        // Shipped, no claim: never refundable.
         const shipped = await lot("shipped", {
           shippedAt: new Date(Date.now() - 4 * DAY),
         })
         await createPayout(shipped)
 
-        // Approved refund claim.
         const claimRefund = await lot("delivered", {
           shippedAt: new Date(Date.now() - 4 * DAY),
           deliveredAt: new Date(Date.now() - 5 * HOUR),
@@ -670,7 +650,6 @@ medusaIntegrationTestRunner({
           },
         ])
 
-        // An open refund claim is not enough.
         const openClaim = await lot("delivered", {
           shippedAt: new Date(Date.now() - 4 * DAY),
           deliveredAt: new Date(Date.now() - 5 * HOUR),
@@ -687,7 +666,6 @@ medusaIntegrationTestRunner({
           },
         ])
 
-        // Already paid to the farm.
         const alreadyPaid = await lot("paid")
         await createPayout(alreadyPaid, {
           status: "paid",
@@ -696,7 +674,6 @@ medusaIntegrationTestRunner({
           paid_by: adminId,
         })
 
-        // Already refunded.
         const alreadyRefunded = await lot("paid")
         const refundedPayout = await createPayout(alreadyRefunded)
         await refund(refundedPayout.id, { transfer_reference: "REF-ELIG" })

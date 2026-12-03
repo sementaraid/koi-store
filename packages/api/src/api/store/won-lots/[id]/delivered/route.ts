@@ -9,10 +9,6 @@ export type StoreWonLotDeliveredResponse = {
   lot: { id: string; status: string; delivered_at: string }
 }
 
-// US-053 T-053.1 (AC1, D-046 reading): only the lot's winner marks it
-// delivered, from `shipped` only. Identity from `req.auth_context.actor_id`,
-// never the body. Another customer's lot is 404 (no existence leak); 409 for
-// any other status (Medusa rewrites a 409 body, apps key on the status).
 export const POST = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<StoreWonLotDeliveredResponse>
@@ -21,7 +17,6 @@ export const POST = async (
   if (!customerId) {
     throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Unauthorized")
   }
-  // Strict empty body: the winner and the time come from the server.
   if (Object.keys((req.body as Record<string, unknown>) ?? {}).length) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

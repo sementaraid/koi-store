@@ -12,14 +12,10 @@ import {
 
 export type RemoveStrikeWorkflowInput = {
   strike_id: string
-  // req.auth_context.actor_id, never the body (D-041).
   admin_id: string
   reason: string
 }
 
-// US-059 T-059.1a (AC3, D-041): read the strike (404 unknown or already
-// removed) → lock the customer's strike set → write the three removal columns
-// → recompute the derived ban, so removal lifts it with no second action.
 export const removeStrikeWorkflow = createWorkflow(
   "remove-strike",
   function (input: RemoveStrikeWorkflowInput) {

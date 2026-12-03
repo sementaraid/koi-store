@@ -16,7 +16,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_RUPIAH = 2_147_483_647
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000
 
-// D-081. Keep in step with packages/api/src/utils/koi-lot-fields.ts.
 export const LOT_VARIETIES = [
   'Kohaku',
   'Sanke',
@@ -42,7 +41,6 @@ export const LOT_AGES = [
   'Gosai+ (5 tahun atau lebih)',
 ] as const
 
-// D-081: three options.
 export const LOT_SEXES = ['Jantan', 'Betina', 'Belum diketahui'] as const
 
 export type LotVariety = (typeof LOT_VARIETIES)[number]
@@ -60,7 +58,6 @@ export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export const photoFileError = (file: File) =>
   PHOTO_TYPES.includes(file.type) ? null : 'Foto harus berupa gambar JPG, PNG, atau WEBP.'
 
-// Fee categories are stored with English names (seed-fee-categories.ts). Only the label is translated.
 const FEE_CATEGORY_LABELS: Record<string, string> = {
   'Lokal, no certificate': 'Lokal, tanpa sertifikat',
   'Lokal, certificate': 'Lokal, bersertifikat',
@@ -69,7 +66,6 @@ const FEE_CATEGORY_LABELS: Record<string, string> = {
 
 export const feeCategoryLabel = (name: string) => FEE_CATEGORY_LABELS[name] ?? name
 
-// ---- YouTube rule (D-071), same as the backend --------------------------------
 
 export const YOUTUBE_VIDEO_ERROR = 'Tautan video harus dari YouTube (tautan tonton, youtu.be, atau Shorts).'
 
@@ -89,9 +85,7 @@ export const isYouTubeVideoUrl = (value: string) => {
   return false
 }
 
-// ---- Lot form state -----------------------------------------------------------
 
-// Everything is a string so an input can start empty. `photos` holds uploaded URLs.
 export type LotDraft = {
   key: string
   title: string
@@ -190,7 +184,6 @@ export const validateLot = (lot: LotDraft): LotErrors => {
 
 export const lotIsComplete = (lot: LotDraft) => Object.keys(validateLot(lot)).length === 0
 
-// The first error message of the first lot that has one, e.g. "Lot 2: Pilih varietas koi".
 export const firstLotsError = (lots: LotDraft[]) => {
   for (const [index, lot] of lots.entries()) {
     const [message] = Object.values(validateLot(lot))
@@ -199,7 +192,6 @@ export const firstLotsError = (lots: LotDraft[]) => {
   return null
 }
 
-// ---- Request payloads ---------------------------------------------------------
 
 export type LotPayload = {
   title: string
@@ -212,14 +204,12 @@ export type LotPayload = {
   age?: LotAge
   sex?: LotSex
   has_certificate: boolean
-  // The backend's optional-text fields are transformed, so the generated request type carries the key.
   certificate_issuer: string | undefined
   pond_origin: string | undefined
   breeder_notes: string | undefined
   video_url: string | undefined
 }
 
-// Call only on a lot that passed `validateLot`.
 export const toLotPayload = (lot: LotDraft): LotPayload => {
   const text = (value: string) => value.trim() || undefined
   return {
@@ -242,7 +232,6 @@ export const toLotPayload = (lot: LotDraft): LotPayload => {
 
 export type AuctionFields = {
   fee_category_id: string
-  // Wall-clock Jakarta time as a datetime-local value, "2026-12-12T10:00".
   start_at: string
   end_at: string
   delivery_method: DeliveryMethod | ''
@@ -250,14 +239,11 @@ export type AuctionFields = {
 
 export type AuctionFieldErrors = Partial<Record<keyof AuctionFields, string>>
 
-// ---- Time (Jakarta) -----------------------------------------------------------
 
 const wibMs = (local: string) => Date.parse(`${local}:00+07:00`)
 
-// "2026-12-12T10:00" (WIB) -> UTC ISO string.
 export const jakartaIso = (local: string) => new Date(wibMs(local)).toISOString()
 
-// UTC ISO string -> "2026-12-12T10:00" in WIB, the value of a datetime-local input.
 export const jakartaInputValue = (iso: string) => new Date(Date.parse(iso) + WIB_OFFSET_MS).toISOString().slice(0, 16)
 
 export const auctionLengthError = (startLocal: string, endLocal: string) => {
@@ -272,7 +258,6 @@ export const auctionLengthError = (startLocal: string, endLocal: string) => {
   return null
 }
 
-// "3 hari 2 jam", for the length hint under the schedule.
 export const auctionDuration = (startLocal: string, endLocal: string) => {
   const minutes = Math.round((wibMs(endLocal) - wibMs(startLocal)) / 60_000)
   if (!Number.isFinite(minutes) || minutes <= 0) return null
@@ -299,18 +284,14 @@ export const lotCountError = (count: number) =>
 
 export const canRemoveLot = (lotCount: number) => lotCount > 1
 
-// ---- Fees and label -----------------------------------------------------------
 
 export const totalListingFee = (listingFeePerLot: number, lotCount: number) => listingFeePerLot * lotCount
 
-// Generated name, the backend has no auction title: "Lelang 4 lot · 12 Des 2026".
 export const auctionLabel = (lotCount: number, startIso: string) => `Lelang ${lotCount} lot · ${formatDate(startIso)}`
 
-// ---- Errors -------------------------------------------------------------------
 
 export type AuctionActionError = { message: string; code?: string; status?: number; topUp: boolean }
 
-// Maps a thrown SDK error to copy. `topUp` is true when submit failed on a short saldo (D-020).
 export const auctionActionError = (cause: unknown, fallback: string): AuctionActionError => {
   if (cause instanceof TypeError) {
     return { message: 'Tidak bisa terhubung ke server. Periksa koneksi Anda lalu coba lagi.', topUp: false }

@@ -14,11 +14,6 @@ import type { LotStatus } from "../../src/modules/auction/models/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-096 T-096.4 (qa) extra edge cases for `GET /store/my-bids` (AC4). Same fixtures as my-bids.spec.ts.
-// Original header: the caller's own position on
-// each lot they hold a non-removed bid on. won/lost read the lot's saved
-// result; removed bids never count; no other customer's id or name; 401
-// without a customer token; optional `lot_id` filter.
 
 type HttpError = { response: { status: number } }
 const statusOf = (p: Promise<unknown>) =>
@@ -238,8 +233,6 @@ medusaIntegrationTestRunner({
 
       const res = await api.get("/store/my-bids", { headers: a.headers })
       expect(res.data.lots).toHaveLength(1)
-      // AC4 defines `lost` as "closed with another winner"; nobody won here.
-      // Current behaviour (qa saw it): reported as `lost` with lot_status null.
       expect(res.data.lots[0]).toMatchObject({ position: "lost", lot_status: null })
     })
   },

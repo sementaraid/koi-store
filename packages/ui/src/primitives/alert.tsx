@@ -2,10 +2,6 @@ import type { ComponentProps, ReactNode } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-/* koi alert: a flat box on `bg-surface` with a 1 px edge and an icon + title +
-   text. Tone is never colour alone: the icon and title carry it too. Pass
-   `role="status"` for a live announcement, `role="alert"` for an error that
-   must interrupt; no role (the default) is for static notes. The icon is 20 px. */
 const alertVariants = cva(
   "relative flex w-full items-start gap-3 rounded-control border bg-surface p-4 text-sm text-foreground [&_svg]:pointer-events-none [&_svg]:size-5 [&_svg]:shrink-0",
   {
@@ -23,7 +19,6 @@ const alertVariants = cva(
 
 type AlertProps = Omit<ComponentProps<"div">, "title"> &
   VariantProps<typeof alertVariants> & {
-    /* leading icon, drawn at 20 px and hidden from screen readers */
     icon?: ReactNode
     title: ReactNode
   }

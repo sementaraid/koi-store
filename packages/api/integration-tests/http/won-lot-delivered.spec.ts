@@ -13,10 +13,7 @@ import { setLotFieldsStep } from "../../src/workflows/steps/lot"
 
 jest.setTimeout(120 * 1000)
 
-// US-053 T-053.1 (AC1, D-046 reading, D-053): the winner marks a shipped lot
-// delivered. Anyone else gets 404 (no existence leak); only `shipped` moves.
 
-// The real mutation, then a failure, so its compensation runs.
 const failAfterLotFieldsStep = createStep("qa-fail-after-lot-fields", async () => {
   throw new Error("qa: simulated failure after setLotFieldsStep")
 })
@@ -77,7 +74,6 @@ medusaIntegrationTestRunner({
       }
     }
 
-    // A closed auction with one lot in the given status, won by `winner`.
     const wonLot = async (status: LotStatus, winnerId: string) => {
       const [event] = await auctions().createAuctions([
         {
@@ -138,7 +134,6 @@ medusaIntegrationTestRunner({
       const row = await auctions().retrieveLot(lotId)
       expect(row.status).toEqual("delivered")
       expect(row.delivered_at).toBeTruthy()
-      // A repeat is refused and the saved time is not overwritten.
       expect(await deliver(winner.headers, lotId)).toEqual(409)
       expect((await auctions().retrieveLot(lotId)).delivered_at).toEqual(
         row.delivered_at

@@ -15,8 +15,6 @@ export type AdminFeeCategoryDeleteResponse = {
   deleted: true
 }
 
-// Update is a POST to the resource (best-practices/api-routes: only
-// GET/POST/DELETE). Partial body: omitted fields keep their value.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminUpdateFeeCategoryType>,
   res: MedusaResponse<AdminFeeCategoryResponse>

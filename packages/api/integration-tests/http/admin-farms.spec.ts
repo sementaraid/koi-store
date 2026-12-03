@@ -12,7 +12,6 @@ import { validateSellerOpenStep } from "../../src/workflows/steps/validate-selle
 
 jest.setTimeout(120 * 1000)
 
-// 1x1 PNG.
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
@@ -29,7 +28,6 @@ const adminJwt = (container: MedusaContainer, userId: string) => {
   )
 }
 
-// T-021.5: what every custom /vendor/* workflow does first (US-030 onwards).
 const farmerActionWorkflow = createWorkflow(
   "test-farmer-action",
   function (input: { seller_id: string }) {
@@ -38,9 +36,6 @@ const farmerActionWorkflow = createWorkflow(
   }
 )
 
-// The error type the open-status step raised, or undefined when it passed.
-// Read from `errors` with throwOnError off: in this suite a rejected run did
-// not surface as a thrown promise.
 const farmerActionError = async (container: MedusaContainer, sellerId: string) => {
   const { errors } = await farmerActionWorkflow(container).run({
     input: { seller_id: sellerId },
@@ -49,7 +44,6 @@ const farmerActionError = async (container: MedusaContainer, sellerId: string) =
   return (errors[0]?.error as { type?: string } | undefined)?.type
 }
 
-// US-021 T-021.1 / T-021.5.
 medusaIntegrationTestRunner({
   inApp: true,
   env: {},
@@ -57,8 +51,6 @@ medusaIntegrationTestRunner({
     let admin: Record<string, string>
     let storeHeaders: Record<string, string>
 
-    // Same side table as farm-registration.spec.ts: migrationOnly mode skips
-    // the Custom Fields loader that creates it on `medusa db:migrate`.
     beforeAll(async () => {
       const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
       await pg.raw(`
@@ -88,8 +80,6 @@ medusaIntegrationTestRunner({
       storeHeaders = { "x-publishable-api-key": key.token }
     })
 
-    // A registered farm as US-020 leaves it: customer + member on one auth
-    // identity (D-003), a private KTP upload, the farm Custom Fields.
     const registerFarm = async () => {
       const container = getContainer()
       const email = `farm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.dev`
@@ -144,7 +134,6 @@ medusaIntegrationTestRunner({
       const farm = list.data.farms.find((f: { id: string }) => f.id === seller.id)
       expect(farm).toMatchObject({
         status: "pending_approval",
-        // US-092 (D-042): masked; full values only via POST .../reveal.
         ktp_nik: "3273**********01",
         has_ktp_photo: true,
         farm_photo_urls: ["http://localhost:9000/static/kebun.jpg"],
@@ -153,7 +142,6 @@ medusaIntegrationTestRunner({
         applicant: { customer_id: customer.id, first_name: "Budi", last_name: "Santoso", phone: "+62********890" },
         holder_matches_applicant: true,
       })
-      // The key is never sent, only the boolean (D-017).
       expect(JSON.stringify(list.data)).not.toContain("private-")
 
       const detail = await api.get(`/admin/farms/${seller.id}`, { headers: admin })
@@ -169,12 +157,10 @@ medusaIntegrationTestRunner({
       expect(ktp.headers["cache-control"]).toEqual("private, no-store")
       expect(Buffer.from(ktp.data).equals(Buffer.from(PNG_BASE64, "base64"))).toBe(true)
 
-      // A pending queue never shows an approved farm.
       const approvedOnly = await api.get("/admin/farms?status=open&limit=100", { headers: admin })
       expect(approvedOnly.data.farms.map((f: { id: string }) => f.id)).not.toContain(seller.id)
       expect(await statusOf(api.get("/admin/farms?status=nope", { headers: admin }))).toEqual(400)
 
-      // No admin token, no data. A customer token is refused too.
       expect(await statusOf(api.get("/admin/farms"))).toEqual(401)
       expect(await statusOf(api.get(`/admin/farms/${seller.id}/ktp`))).toEqual(401)
     })
@@ -202,13 +188,11 @@ medusaIntegrationTestRunner({
       const container = getContainer()
       const { seller, vendor } = await registerFarm()
 
-      // Pending: farmer actions are closed.
       expect(await farmerActionError(container, seller.id)).toEqual("forbidden")
 
       const approved = await api.post(`/admin/sellers/${seller.id}/approve`, {}, { headers: admin })
       expect(approved.data.seller.status).toEqual("open")
 
-      // No new login needed: the member token from before approval sees open.
       const me = await api.get("/vendor/sellers/me", { headers: vendor })
       expect(me.data.seller.status).toEqual("open")
       expect(await farmerActionError(container, seller.id)).toBeUndefined()
@@ -218,7 +202,6 @@ medusaIntegrationTestRunner({
       const container = getContainer()
       const { seller, vendor } = await registerFarm()
 
-      // A reason is required and must not be blank.
       expect(await statusOf(api.post(`/admin/sellers/${seller.id}/suspend`, {}, { headers: admin }))).toEqual(400)
       expect(
         await statusOf(api.post(`/admin/sellers/${seller.id}/suspend`, { reason: "  " }, { headers: admin }))
@@ -230,19 +213,16 @@ medusaIntegrationTestRunner({
       expect(rejected.data.seller).toMatchObject({ status: "suspended", status_reason: reason })
       expect(rejected.data.seller.rejected_at).toBeTruthy()
 
-      // The farmer sees the reason through /vendor (T-021.3 reads these).
       const me = await api.get("/vendor/sellers/me?fields=+status_reason", { headers: vendor })
       expect(me.data.seller).toMatchObject({ status: "suspended", status_reason: reason })
       const mine = await api.get("/vendor/sellers", { headers: { authorization: vendor.authorization } })
       expect(mine.data.seller_members[0].seller).toMatchObject({ status: "suspended", status_reason: reason })
 
-      // Final: no unsuspend, no approve, and farmer actions stay closed.
       expect(await statusOf(api.post(`/admin/sellers/${seller.id}/unsuspend`, {}, { headers: admin }))).toEqual(400)
       expect(await statusOf(api.post(`/admin/sellers/${seller.id}/approve`, {}, { headers: admin }))).toEqual(400)
       expect(await sellerStatus(seller.id)).toMatchObject({ status: "suspended", status_reason: reason })
       expect(await farmerActionError(container, seller.id)).toEqual("forbidden")
 
-      // The rejected farm shows in the suspended list with its reason.
       const list = await api.get("/admin/farms?status=suspended&limit=100", { headers: admin })
       expect(list.data.farms.find((f: { id: string }) => f.id === seller.id)).toMatchObject({
         status_reason: reason,
@@ -253,13 +233,11 @@ medusaIntegrationTestRunner({
       const container = getContainer()
       const { email, member } = await registerFarm()
 
-      // Rejection is the admin suspend (D-015), and the reason is required.
       const [{ id: rejectedId }] = (await container
         .resolve(ContainerRegistrationKeys.QUERY)
         .graph({ entity: "seller", fields: ["id"], filters: { email } })).data
       await api.post(`/admin/sellers/${rejectedId}/suspend`, { reason: "Data tidak valid." }, { headers: admin })
 
-      // Same member, different seller email: the bypass qa reported.
       const newEmail = `baru-${email}`
       const body = {
         name: `Kebun Baru ${Date.now()}`,
@@ -278,7 +256,6 @@ medusaIntegrationTestRunner({
       const resubmit = api.post("/vendor/sellers", body, { headers: member })
       await expect(resubmit).rejects.toMatchObject({
         response: {
-          // NOT_ALLOWED maps to 400, like the unsuspend guard above.
           status: 400,
           data: {
             message:
@@ -287,8 +264,6 @@ medusaIntegrationTestRunner({
         },
       })
 
-      // Nothing was written: no seller under the new email, and the member
-      // still belongs to exactly the rejected seller.
       const { data: sellers } = await container
         .resolve(ContainerRegistrationKeys.QUERY)
         .graph({ entity: "seller", fields: ["id"], filters: { email: newEmail } })
@@ -310,9 +285,6 @@ medusaIntegrationTestRunner({
       const back = await api.post(`/admin/sellers/${seller.id}/unsuspend`, {}, { headers: admin })
       expect(back.data.seller.status).toEqual("open")
 
-      // The new registration check must not catch a post-approval suspend:
-      // only a rejected registration (`approved_at` null) is final. Re-suspend
-      // so the seller is suspended while the member registers again.
       await api.post(`/admin/sellers/${seller.id}/suspend`, { reason: "Banned" }, { headers: admin })
       const second = await api.post(
         "/vendor/sellers",

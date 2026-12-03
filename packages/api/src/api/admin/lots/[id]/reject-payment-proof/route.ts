@@ -14,10 +14,6 @@ export type AdminRejectLotPaymentProofResponse = {
   proof: WonLotPaymentProof
 }
 
-// US-109 T-109.1 (AC2, AC3, D-077, D-002). Rejects the winner's pending proof
-// with a written reason. 409 when the lot is not `won` or has no proof awaiting
-// review; 400 when the reason is blank. No strike is given (AC3). Identity comes
-// from req.auth_context; Medusa's /admin auth allows only an admin token.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminRejectPaymentProofReasonType>,
   res: MedusaResponse<AdminRejectLotPaymentProofResponse>
@@ -29,7 +25,6 @@ export const POST = async (
     },
   })
 
-  // Re-read so the envelope carries the stored proof state.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [lot],

@@ -12,8 +12,6 @@ export type FeeCategoryInput = {
 const service = (container: { resolve: <T>(key: string) => T }) =>
   container.resolve<PlatformSettingsModuleService>(PLATFORM_SETTINGS_MODULE)
 
-// Duplicate names are refused by the unique index on fee_category.name (live
-// rows), so concurrent creates can't both win.
 export const createFeeCategoriesStep = createStep(
   "create-fee-categories",
   async (input: FeeCategoryInput[], { container }) => {
@@ -36,7 +34,6 @@ export type UpdateFeeCategoryStepInput = {
   update: Partial<FeeCategoryInput>
 }
 
-// Compensation restores exactly the fields this step changed.
 export const updateFeeCategoryStep = createStep(
   "update-fee-category",
   async ({ id, update }: UpdateFeeCategoryStepInput, { container }) => {
@@ -65,8 +62,6 @@ export const updateFeeCategoryStep = createStep(
   }
 )
 
-// Soft delete, so the row can be restored on rollback and auctions created
-// before the delete keep a resolvable category (T-014.2).
 export const deleteFeeCategoryStep = createStep(
   "delete-fee-category",
   async (id: string, { container }) => {

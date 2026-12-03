@@ -3,8 +3,6 @@ import { Button } from '@sementaraid/vue/button'
 import { auctionActionError } from '~/utils/auction-form'
 
 const props = defineProps<{
-  // pending_approval keeps the join fee uncharged; scheduled has already
-  // charged the listing fee (D-020).
   pending: boolean
   cancel: () => Promise<{ refund: { participants: number; total: number } }>
 }>()

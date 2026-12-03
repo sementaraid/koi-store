@@ -4,18 +4,11 @@ import { Modules } from "@medusajs/framework/utils"
 
 jest.setTimeout(120 * 1000)
 
-// US-002 Bug 1 / D-013: proves the real chain, not a mocked notification module:
-// medusa-config registers the SMTP provider when SMTP_HOST is set, the reset
-// subscriber resolves Modules.NOTIFICATION, and nodemailer puts the message on
-// the wire. The sink below speaks just enough SMTP for nodemailer (EHLO, MAIL,
-// RCPT, DATA, QUIT) and keeps the message bodies.
 type Message = { to: string; raw: string }
 
 const messages: Message[] = []
 let smtpServer: net.Server | undefined
 
-// Started at module load so the port is known before the runner's beforeAll
-// boots the app with `env`.
 const PORT = 2525
 smtpServer = net.createServer((socket) => {
   let inData = false
@@ -37,7 +30,6 @@ smtpServer = net.createServer((socket) => {
           messages.push(current)
           socket.write("250 OK\r\n")
         } else {
-          // Unstuff RFC 5321 dot-stuffing (a body line starting with "." arrives "..").
           current.raw += `${line.startsWith("..") ? line.slice(1) : line}\r\n`
         }
         continue
@@ -69,9 +61,6 @@ smtpServer = net.createServer((socket) => {
 })
 smtpServer.listen(PORT, "127.0.0.1")
 
-// `env` alone is too late: the runner loads medusa-config (which decides whether
-// to register the SMTP provider) before it applies `env`. Set the vars at module
-// load so the config sees them, and restore them when the suite ends.
 const previousEnv: Record<string, string | undefined> = {}
 const env = {
   SMTP_HOST: "127.0.0.1",
@@ -137,7 +126,6 @@ medusaIntegrationTestRunner({
       const token = decodeURIComponent(match![1])
       expect(token.length).toBeGreaterThan(20)
 
-      // The emailed token is a real credential: it sets a new password.
       const update = await api.post("/auth/customer/emailpass/update", {
         password: "SandiBaru123!",
       }, { headers: { authorization: `Bearer ${token}` } })
@@ -149,8 +137,6 @@ medusaIntegrationTestRunner({
       })
       expect(login.status).toEqual(200)
 
-      // The notification row was recorded as sent. idempotency_key is neither
-      // a NotificationDTO field nor filterable, so it can't be asserted here.
       const notifications = await getContainer()
         .resolve(Modules.NOTIFICATION)
         .listNotifications({ to: email })
@@ -175,7 +161,6 @@ medusaIntegrationTestRunner({
       await eventBus.emit({ name: "auth.password_reset", data: payload })
       await eventBus.emit({ name: "auth.password_reset", data: payload })
 
-      // Give any (wrong) second send time to arrive, then count.
       await new Promise((r) => setTimeout(r, 1500))
       expect(messages.filter((m) => m.to === email)).toHaveLength(1)
 

@@ -8,14 +8,9 @@ import { confirmClaimStep, getConfirmableClaimStep } from "./steps/claim"
 
 export type ConfirmClaimWorkflowInput = {
   claim_id: string
-  // The winner's customer id from req.auth_context.actor_id. Omitted by
-  // T-056.1b's deadline job, which confirms without a caller.
   winner_customer_id?: string
 }
 
-// US-056 T-056.1a (AC1, D-038): `resolved → confirmed`. Lock → guard (404/409)
-// → mutate → release. No money (D-058). The same workflow serves T-056.1b's
-// auto-confirm job.
 export const confirmClaimWorkflow = createWorkflow(
   "confirm-claim",
   function (input: ConfirmClaimWorkflowInput) {

@@ -1,20 +1,3 @@
-// Runs the HTTP integration suite in Jest shards, concurrently by default.
-//
-// Sharding exists because one Jest process OOMs at ~37 of 51 spec files.
-// Parallelism works because integration-tests/global-setup.js now splits the
-// port it listens on (DB_PORT, one per shard) from the real Postgres port it
-// forwards to (DB_UPSTREAM_PORT, the same for all). Test databases are named
-// `medusa-<ulid>-integration-<workerId>`, and the ulid is fresh per process, so
-// concurrent shards never touch each other's database.
-//
-// Each shard's output goes to its own log file; the summary prints the path
-// and each shard's peak RSS.
-//
-// Usage:
-//   bun run test:integration:http:shards              # 3 shards, 2 at a time
-//   TEST_SHARD_CONCURRENCY=1 bun run ...              # sequential (old behaviour)
-//   TEST_SHARD_COUNT=4 TEST_SHARD_CONCURRENCY=2 bun run ...
-//   TEST_SHARD_INDEX=2 TEST_SHARD_COUNT=4 bun run ... # one shard (CI machine)
 import { spawn } from "node:child_process"
 import { closeSync, mkdtempSync, openSync, readFileSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -30,8 +13,6 @@ if (!Number.isInteger(count) || count < 1) {
   process.exit(1)
 }
 
-// Default 2: each shard peaks around 2.5-3 GB, and the host runs Postgres plus
-// two Next dev servers. Raise it only with room in `free -g`.
 const concurrency = Number(
   process.env.TEST_SHARD_CONCURRENCY ?? (process.env.TEST_SHARD_INDEX ? 1 : 2)
 )
@@ -48,13 +29,11 @@ if (only.some((i) => !Number.isInteger(i) || i < 1 || i > count)) {
   process.exit(1)
 }
 
-// The real Postgres port, before any shard rewrites DB_PORT for its listener.
 const upstreamPort = process.env.DB_UPSTREAM_PORT ?? process.env.DB_PORT ?? "5432"
 const basePort = Number(process.env.DB_PORT ?? 5432)
 
 const dir = mkdtempSync(join(tmpdir(), "koi-jest-shard-"))
 
-// Peak resident set of a live process, read from /proc; 0 when it is gone.
 const peakRssKb = (pid) => {
   try {
     const m = readFileSync(`/proc/${pid}/status`, "utf8").match(/VmHWM:\s+(\d+) kB/)
@@ -99,7 +78,6 @@ const runShard = (index) =>
         suites = `${r.numPassedTestSuites}/${r.numTotalTestSuites}`
         tests = `${r.numPassedTests}/${r.numTotalTests}`
       } catch {
-        // json report missing (crash) - counts stay unknown
       }
       resolve({
         index,
@@ -113,7 +91,6 @@ const runShard = (index) =>
     })
   })
 
-// Run `only` in waves of `concurrency`.
 const results = []
 for (let i = 0; i < only.length; i += concurrency) {
   const wave = only.slice(i, i + concurrency)

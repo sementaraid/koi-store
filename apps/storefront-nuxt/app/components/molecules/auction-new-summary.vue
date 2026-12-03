@@ -2,8 +2,6 @@
 import { Button } from '@sementaraid/vue/button'
 import { Skeleton } from '@sementaraid/vue/skeleton'
 
-// Ringkasan on "Buat lelang": fee total, wallet balance, checklist, and the two actions.
-// Used in the desktop aside and the mobile "Ajukan" step.
 const props = defineProps<{
   label?: string | null
   lotCount: number

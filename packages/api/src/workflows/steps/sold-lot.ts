@@ -17,9 +17,6 @@ export type WinnerAddress = {
   country_code: string | null
 }
 
-// D-054 reading: a terminated farm can do nothing with its lots. Read-only, so
-// no compensation. Suspended farms stay allowed: their sold lots still need
-// shipping (D-054), so `open` is not required here.
 export const assertSellerNotTerminated = async (
   container: { resolve: <T>(key: string) => T },
   seller_id: string
@@ -49,15 +46,10 @@ export const assertSellerNotTerminatedStep = createStep(
 )
 
 export type ReadWinnerAddressStepInput = {
-  // From req.seller_context, never the body.
   seller_id: string
   lot_id: string
 }
 
-// D-056: the winner's default shipping address (`is_default_shipping = true`;
-// Medusa allows at most one). Read at reveal time, never copied onto the lot.
-// Another seller's lot, a non-sold lot or a missing lot is 404 with no
-// existence leak. `phone` and `company` are never selected (D-052).
 export const readWinnerAddressStep = createStep(
   "read-winner-address",
   async (input: ReadWinnerAddressStepInput, { container }) => {

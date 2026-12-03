@@ -24,9 +24,6 @@ export type StrikeSubject = {
   lot_id: string | null
 }
 
-// US-059 (AC1, D-003): the strike's subject, resolved from the account id the
-// admin gave, else the farm's member email, else the lot's winner. Read only,
-// so no compensation. Missing → 404 in Indonesian (D-055).
 export const resolveStrikeSubjectStep = createStep(
   "resolve-strike-subject",
   async (input: StrikeSubjectInput, { container }) => {
@@ -88,8 +85,6 @@ export const resolveStrikeSubjectStep = createStep(
   }
 )
 
-// Member email → the customer on the same auth identity (D-003), the
-// farm queue's own lookup. Used by the strike subject resolution below.
 
 export type CreateStrikeStepInput = {
   customer_id: string
@@ -97,12 +92,9 @@ export type CreateStrikeStepInput = {
   lot_id: string | null
   reason_type: StrikeReasonType
   reason: string
-  // req.auth_context.actor_id, never the body.
   created_by: string
 }
 
-// Single mutation: insert one strike (AC1). Nothing else is written, no money
-// moves (D-058). Compensation deletes the row.
 export const createStrikeStep = createStep(
   "create-strike",
   async (input: CreateStrikeStepInput, { container }) => {
@@ -117,7 +109,6 @@ export const createStrikeStep = createStep(
   }
 )
 
-// Read only. 404 an unknown strike or one already removed (AC3).
 export const getStrikeForRemovalStep = createStep(
   "get-strike-for-removal",
   async (input: { strike_id: string }, { container }) => {
@@ -148,9 +139,6 @@ export type RemoveStrikeStepInput = {
   removed_reason: string
 }
 
-// US-059 (AC3, D-041): removing writes three columns, never deletes. It
-// re-reads under the workflow's lock, so a second removal is a 404.
-// Compensation restores exactly the three previous values.
 export const removeStrikeStep = createStep(
   "remove-strike",
   async (input: RemoveStrikeStepInput, { container }) => {
@@ -200,7 +188,6 @@ export const removeStrikeStep = createStep(
   }
 )
 
-// US-059 (AC2): one batched read for the customer; the ban is derived.
 export const getActiveStrikeCountStep = createStep(
   "get-active-strike-count",
   async (input: { customer_id: string }, { container }) => {

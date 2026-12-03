@@ -2,11 +2,8 @@
 import { Button } from '@sementaraid/vue/button'
 import type { AuctionDetailLot } from '~/utils/auction-form'
 
-// A lot already saved on the draft. There is no route that edits a saved lot
-// (only remove + re-add), so this row offers Hapus and no Ubah.
 defineProps<{
   lot: AuctionDetailLot
-  // False for the last lot: the backend refuses to remove it.
   removable: boolean
   disabled?: boolean
 }>()

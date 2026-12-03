@@ -50,8 +50,6 @@ export const ADMIN_DECISION_CLAIM_FIELDS = [
   "decision_reason",
 ]
 
-// D-018/D-042/D-052: the admin's row carries the decision only. Never the
-// video key, a URL, a customer id or a phone.
 export const toAdminClaimDecisionRow = (
   claim: AdminDecisionClaimRecord
 ): AdminClaimDecisionRow => ({
@@ -71,9 +69,6 @@ export const toAdminClaimDecisionRow = (
   decision_reason: claim.decision_reason,
 })
 
-// US-055 T-055.1b (AC2, D-038, D-055): approve a disputed claim. Identity from
-// `req.auth_context.actor_id`; the reason from the validated body. 404 an
-// unknown claim; 409 `claim_not_disputed` for anything but `disputed`.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminDecideClaimBodyType>,
   res: MedusaResponse<AdminClaimDecisionResponse>
@@ -85,8 +80,6 @@ export const POST = async (
   }
   const { result } = await approveClaimWorkflow(req.scope).run({ input })
 
-  // Re-read through query.graph so the response uses the same serializer and
-  // the stored timestamps, not the step's Date objects.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [claim],

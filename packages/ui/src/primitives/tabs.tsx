@@ -29,8 +29,6 @@ const tabsListVariants = cva(
       variant: {
         default: "bg-muted",
         line: "gap-1 bg-transparent",
-        /* the redesign's segmented control: grey track, the active tab lifts
-           off it in white with indigo text */
         segment: "gap-1 bg-track p-1 md:group-data-[orientation=horizontal]/tabs:h-11",
       },
     },

@@ -24,10 +24,6 @@ type AuctionRow = {
   cancel_reason: string | null
 }
 
-// US-091 T-091.1b (AC2, AC3, D-002, D-022, D-034, D-055): the admin cancels a
-// `live` auction with a written reason, refunding each participant's join fee.
-// Admin auth is Medusa's /admin default. 404 for an unknown auction; 409
-// `auction_not_cancellable` for any status but `live`.
 export const POST = async (
   req: AuthenticatedMedusaRequest<AdminCancelReasonType>,
   res: MedusaResponse<AdminCancelAuctionResponse>
@@ -36,7 +32,6 @@ export const POST = async (
     input: { auction_id: req.params.id, reason: req.validatedBody.reason },
   })
 
-  // Re-read so the envelope carries the stored values.
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [auction],

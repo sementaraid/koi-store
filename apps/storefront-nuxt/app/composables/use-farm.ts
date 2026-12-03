@@ -48,10 +48,6 @@ export const useFarm = () => {
 
 const EMPTY_SUMMARY = (now: number): FarmSummary => farmSummary(null, null, now)
 
-// Header stats for the Farmer area (rating, lots sold, payouts this month).
-// Best-effort: a failed source sets `error` and the page shows "—" rather than
-// blocking the auction list. Sold lots are read one page of 100, the list max;
-// a farm with more sold lots sees this month's payouts from the first page only.
 export const useFarmSummary = (sellerId: Ref<string | null>) => {
   const sdk = useSdk()
   const vendorSdk = useVendorSdk()

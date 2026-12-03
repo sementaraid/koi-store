@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import { Button } from '@sementaraid/vue/button'
 
-// One lot of the auction form (create, or a lot added to a draft). The parent keeps its lots in a
-// `ref`; this component edits the object in place through the v-model.
 const props = defineProps<{
   index: number
-  // Uploads one photo and resolves with its URL (`useFarmAuction().uploadPhoto`).
   upload: (file: File) => Promise<string>
-  // Show validation messages (set after the first submit attempt).
   showErrors?: boolean
-  // Offer "Hapus"; false when this is the only lot (canRemoveLot).
   removable?: boolean
   disabled?: boolean
 }>()

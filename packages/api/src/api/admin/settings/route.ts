@@ -38,7 +38,6 @@ const toSettings = (row: Partial<AdminSettings> | null): AdminSettings => ({
     row?.bank_account_holder ?? PLATFORM_SETTING_DEFAULTS.bank_account_holder,
 })
 
-// Read-only: returns defaults when no row exists yet (US-015 AC1).
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<AdminSettingsResponse>

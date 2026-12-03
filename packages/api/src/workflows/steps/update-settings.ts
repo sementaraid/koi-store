@@ -16,9 +16,6 @@ export type UpdateSettingsStepInput = {
   update: SettingsPatch
 }
 
-// Single mutation: write the patch. Cross-field validity is checked against the
-// merged row first (a patch may only set one of the two auction bounds).
-// Compensation restores exactly the fields this step changed.
 export const updateSettingsStep = createStep(
   "update-settings",
   async (input: UpdateSettingsStepInput, { container }) => {

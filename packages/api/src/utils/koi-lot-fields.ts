@@ -1,9 +1,4 @@
-// US-105 (D-081): the koi's own fields on a lot. Fixed lists and formats are
-// D-081's; the columns are nullable (lots created before this story), so the
-// lists are enforced by the input validators, never by the database.
 
-// D-081: the koi variety categories `/katalog` uses, plus `Lainnya`. Keep in
-// step with CATEGORY_TREE.Koi in src/scripts/seed-koi.ts.
 export const KOI_VARIETIES = [
   "Kohaku",
   "Sanke",
@@ -31,12 +26,8 @@ export const KOI_AGES = [
 
 export const KOI_SEXES = ["Jantan", "Betina", "Belum diketahui"] as const
 
-// D-081: the issuer shown when the lot has no certificate.
 export const NO_CERTIFICATE_ISSUER = "Tidak ada (koi lokal)"
 
-// US-105 AC2 (D-071): one YouTube video, as a watch link, a youtu.be link or a
-// Shorts link. Mirrors isLiveStreamUrl's strictness: https only, exact hosts
-// after normalising www./m., and a non-empty video id.
 export const isYouTubeVideoUrl = (value: string): boolean => {
   let url: URL
   try {

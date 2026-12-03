@@ -10,10 +10,6 @@ export type FarmerRatingDTO = InferEntityType<typeof FarmerRating>
 export type LotReportDTO = InferEntityType<typeof LotReport>
 export type StrikeDTO = InferEntityType<typeof Strike>
 
-// Thin CRUD only (best-practices/modules). T-054.1a uses the generated
-// createClaims / listClaims / retrieveClaim / listAndCountClaims; T-058.1 the
-// createLotReports / listLotReports pair; T-059.1a the create/update/listStrikes
-// trio.
 class ModerationModuleService extends MedusaService({
   Claim,
   FarmerRating,

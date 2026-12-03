@@ -8,7 +8,6 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],
-    // Dev only: the browser reaches the dev server through Caddy (CLAUDE.md §5).
     server: { allowedHosts: ['koi-dev.sunar.dev'] },
   },
 
@@ -29,11 +28,6 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      // No literal fallbacks (R11): an unset value is '' and use-sdk.ts throws.
-      // Web: Docker overrides these at runtime with NUXT_PUBLIC_MEDUSA_BACKEND_URL
-      // and NUXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY. Mobile (`generate:mobile`) has no
-      // runtime override, so the build env must carry BACKEND_PUBLIC_URL and
-      // PUBLISHABLE_KEY (the `mobile` command injects them).
       medusaBackendUrl: process.env.BACKEND_PUBLIC_URL ?? '',
       medusaPublishableKey: process.env.PUBLISHABLE_KEY ?? '',
     },
@@ -58,8 +52,6 @@ export default defineNuxtConfig({
     },
   },
 
-  // Web is SSR (the default). The Capacitor apps have no server, so
-  // `--envName mobile` turns SSR off and `nuxt generate` emits a static SPA.
   $env: {
     mobile: { ssr: false },
   },

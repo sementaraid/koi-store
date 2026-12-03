@@ -42,7 +42,6 @@ const farmLoading = computed(() => farm.status.value === 'idle' || farm.status.v
 watch(
   [() => farm.status.value, approved],
   ([state, ok]) => {
-    // The sign-in redirect above already ran; don't overwrite it with the farm redirect.
     if (token.value && state === 'success' && !ok) navigateTo(ROUTES.farm, { replace: true })
   },
   { immediate: true },
@@ -53,15 +52,11 @@ const sdk = useSdk()
 
 type AuctionView = {
   auction: AuctionDetail
-  // Live only: `/store/lots/:id` gives the bid count and masked bidders.
   publicLots: Record<string, StoreLotDetail | null>
   bidsError: boolean
 }
 type AuctionResult = AuctionView | { notFound: true }
 
-// A 404 means the id is unknown or belongs to another farm. The SDK's error
-// object loses its class when Nuxt serialises it, so check the status fields
-// too rather than relying on `instanceof` alone.
 const isNotFoundError = (cause: unknown) => {
   if (cause instanceof ClientError && cause.status === 404) return true
   const error = cause as
@@ -71,8 +66,6 @@ const isNotFoundError = (cause: unknown) => {
   return error?.status === 404 || error?.statusCode === 404 || error?.response?.status === 404
 }
 
-// The page branch grows per status: live, pending_approval, scheduled and
-// cancelled now; FE-5b adds closed results and FE-5c adds the draft editor.
 const view = await useAsyncData<AuctionResult | null>(
   () => `farm-auction-${id}`,
   async () => {
@@ -89,8 +82,6 @@ const view = await useAsyncData<AuctionResult | null>(
     const publicLots: Record<string, StoreLotDetail | null> = {}
     let bidsError = false
 
-    // Live needs bid counts; closed needs the masked winner (D-051), which
-    // only the public lot history exposes.
     if (auction.status === 'live' || auction.status === 'closed') {
       await Promise.all(
         auction.lots.map(async (lot) => {
@@ -116,8 +107,6 @@ const categories = await useAsyncData<FeeCategory[]>(
   { watch: [sellerId] },
 )
 
-// Closed only: payout fields live on /vendor/sold-lots (BE-2). A failed read
-// keeps the results table usable and shows the payout error on its own card.
 type SoldLotsView = { lots: SoldLot[]; error: boolean }
 const soldLots = await useAsyncData<SoldLotsView | null>(
   () => `farm-auction-sold-${id}`,
@@ -193,7 +182,6 @@ const onLiveLinkSaved = (url: string | null) => {
   }
 }
 
-// ---- Draft editor (FE-5c) ----------------------------------------------------
 
 const categoryList = computed(() => categories.data.value ?? [])
 const rejectionReason = computed(() => auction.value?.rejection_reason?.trim() ?? '')
@@ -213,8 +201,6 @@ const applyDraftAuction = (updated: AuctionDetail) => {
   }
 }
 
-// POST /vendor/auctions/:id returns the auction without its lots, so keep the
-// lots the page already has.
 const updateDraftFields = async (input: UpdateDraftInput): Promise<AuctionDetail> => {
   const saved = await auctionApi.updateDraft(id, input)
   const current = auction.value
@@ -231,8 +217,6 @@ const onDraftStale = () => {
 
 const submitDraft = async () => {
   if (submitting.value || !auction.value) return
-  // Persist unsaved schedule/category/delivery edits first; the backend checks
-  // the fee and status against what is stored (D-032).
   const prepared = await draftSettings.value?.persist()
   if (prepared === false) return
 
@@ -258,7 +242,6 @@ const bidsError = computed(() =>
   Boolean(view.data.value && 'publicLots' in view.data.value && view.data.value.bidsError),
 )
 
-// Statuses that count as sold (D-035, same list as /vendor/sold-lots).
 const SOLD_LOT_STATUSES = new Set(['won', 'paid', 'shipped', 'delivered', 'claimed'])
 
 const soldLotsData = computed(() => soldLots.data.value)
@@ -266,8 +249,6 @@ const soldLotsError = computed(() => soldLotsData.value?.error ?? false)
 const closedSoldLots = computed(() => soldLotsData.value?.lots ?? [])
 const soldByLotId = computed(() => new Map(closedSoldLots.value.map((lot) => [lot.id, lot])))
 
-// Totals for the closed view. Money stays integer rupiah (D-068); a paid payout
-// counts as the net the farmer receives, the rest waits on the winner or admin.
 const results = computed(() => {
   if (!auction.value) return null
   let sold = 0
@@ -302,10 +283,8 @@ const results = computed(() => {
       bankFees += payout.bank_fee ?? 0
       paidLots += 1
     } else if (payout?.status === 'cancelled') {
-      // D-075: the admin refunds the winner; this lot pays the farm nothing.
       refunded += payout.gross_amount
     } else {
-      // No payout row yet (`won`) or pending/due: the money has not reached the farm.
       pending += price
     }
   }
@@ -417,7 +396,6 @@ const results = computed(() => {
             </NuxtLink>
           </div>
 
-          <!-- Live: stats, lots with bids, live link, fees, read-only lot note. -->
           <div v-if="status === 'live'" class="mt-4 grid gap-5">
             <MoleculesAuctionDetailLiveStats
               :auction="auction"
@@ -438,7 +416,6 @@ const results = computed(() => {
             </p>
           </div>
 
-          <!-- Pending approval: read-only lots and schedule, live link, cancel (permanent). -->
           <div v-else-if="status === 'pending_approval'" class="mt-4 grid gap-5">
             <section aria-labelledby="pending-title" class="rounded-2xl border border-border p-4">
               <h2 id="pending-title" class="text-base font-bold">Sedang ditinjau admin</h2>
@@ -472,7 +449,6 @@ const results = computed(() => {
             />
           </div>
 
-          <!-- Scheduled: schedule, read-only lots, live link, fees, cancel (permanent). -->
           <div v-else-if="status === 'scheduled'" class="mt-4 grid gap-5">
             <section aria-labelledby="scheduled-title" class="rounded-2xl border border-border p-4">
               <h2 id="scheduled-title" class="text-base font-bold">Terjadwal</h2>
@@ -504,7 +480,6 @@ const results = computed(() => {
             />
           </div>
 
-          <!-- Cancelled: status and read-only lots. No actions. -->
           <div v-else-if="status === 'cancelled'" class="mt-4 grid gap-5">
             <section aria-labelledby="cancelled-title" class="rounded-2xl border border-border p-4">
               <h2 id="cancelled-title" class="text-base font-bold">Lelang dibatalkan</h2>
@@ -515,7 +490,6 @@ const results = computed(() => {
             <MoleculesAuctionDetailLots :auction="auction" />
           </div>
 
-          <!-- Closed: results, payout state and a link to manage the sold lots. -->
           <div v-else-if="status === 'closed' && results" class="mt-4 grid gap-5">
             <MoleculesAuctionDetailResultsStats :summary="results" :sold-lots-error="soldLotsError" />
             <div class="grid gap-5 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
@@ -533,7 +507,6 @@ const results = computed(() => {
             </div>
           </div>
 
-          <!-- Draft: rejection reason, editable schedule, add/remove lots, submit. -->
           <div v-else-if="status === 'draft'" class="mt-4 grid gap-5">
             <MoleculesAuctionDetailDraftRejection v-if="rejectionReason" :reason="rejectionReason" />
 
@@ -579,7 +552,6 @@ const results = computed(() => {
             />
           </div>
 
-          <!-- Unknown or new status: keep the page usable rather than blank. -->
           <MoleculesStatePanel
             v-else
             class="mt-4"

@@ -11,10 +11,8 @@ import {
 } from "./steps/sold-lot"
 
 export type RevealWinnerAddressWorkflowInput = {
-  // From req.seller_context, never the body.
   seller_id: string
   lot_id: string
-  // From req.auth_context, never the body.
   actor_type: string
   actor_id: string
 }
@@ -24,10 +22,6 @@ export type RevealWinnerAddressResult = {
   value: WinnerAddress
 }
 
-// US-051 T-051.5 (AC4, AC5, D-056): the only way to the winner's full default
-// shipping address. Read and audit row are one workflow; the value returns
-// only after the row is written, so no reveal goes unlogged. A missing default
-// address throws in the read step, before the audit, so no row is written.
 export const revealWinnerAddressWorkflow = createWorkflow(
   "reveal-winner-address",
   function (input: RevealWinnerAddressWorkflowInput) {

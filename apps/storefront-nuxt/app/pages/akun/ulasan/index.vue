@@ -15,7 +15,6 @@ const data = useReviews()
 const { logout } = useAuth()
 
 const tab = ref<ReviewTab>('pending')
-// "Nanti saja" hides the form for this session only; nothing is stored.
 const dismissed = ref<string[]>([])
 
 const won = computed(() => data.data.value?.won ?? [])

@@ -11,20 +11,13 @@ import { assertSellerNotTerminated } from "./steps/sold-lot"
 import { setLotFieldsStep, type LotFields } from "./steps/lot"
 
 export type MarkLotShippedInput = {
-  // From req.seller_context, never the body (D-003).
   seller_id: string
   lot_id: string
-  // Trimmed by the route's Zod validator; blank is treated as absent.
   tracking_number?: string
 }
 
 export type ShippableLot = { id: string; update: LotFields }
 
-// US-052 T-052.1 (AC1, AC2, AC4, D-054). Read-only guard, run under the
-// `lot:<id>` lock: one of the caller's own `paid` lots only (404 for another
-// seller's lot, no existence leak), courier needs a tracking number, and a
-// terminated farm is refused (403). A suspended farm may still ship its sold
-// lots, so `validateSellerOpenStep` is deliberately not used (D-054).
 export const getShippableLotStep = createStep(
   "get-shippable-lot",
   async (input: MarkLotShippedInput, { container }) => {
@@ -41,8 +34,6 @@ export const getShippableLotStep = createStep(
     if (!lot || lot.auction?.seller_id !== input.seller_id) {
       throw new MedusaError(MedusaError.Types.NOT_FOUND, "Lot tidak ditemukan.")
     }
-    // `won → paid` is the admin's payment confirm (US-108, D-068), so a `won`
-    // lot cannot be shipped.
     if (lot.status !== "paid") {
       throw new MedusaError(
         MedusaError.Types.CONFLICT,
@@ -65,15 +56,12 @@ export const getShippableLotStep = createStep(
       update: {
         status: "shipped",
         tracking_number: tracking,
-        // Saved when the action happens (CLAUDE.md §8).
         shipped_at: new Date(),
       },
     })
   }
 )
 
-// US-052 T-052.1: `paid → shipped` only, all or nothing. Same lock key as
-// place-bid/close-lot, so a close or a bid can't interleave.
 export const markLotShippedWorkflow = createWorkflow(
   "mark-lot-shipped",
   function (input: MarkLotShippedInput) {

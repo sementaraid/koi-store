@@ -1,8 +1,5 @@
 import { z } from "@medusajs/framework/zod"
 
-// D-008: the registration phone is required and is the account's WhatsApp
-// number. Same rule as storefront-koi registerSchema (AuthPage/components/
-// schema.ts): trim, strip spaces and dashes, then 6–20 chars of `+?digits`.
 export const StorePhone = z
   .string()
   .trim()
