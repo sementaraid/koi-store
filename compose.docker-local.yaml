@@ -8,6 +8,7 @@
 # (project koi-local, named in compose.local.yaml) with the decrypted
 # .env.local, except for the values that differ inside the compose network:
 #   DATABASE_URL          same user, password, database; host postgres:5432
+#   REDIS_URL             redis://redis:6379 (host dev uses 127.0.0.1:6379)
 #   SMTP_HOST, SMTP_PORT  mailpit, 1025
 #   BACKEND_INTERNAL_URL  http://api:9000
 # The app ports are the host dev ports (plan Ports), so host dev stops first.
@@ -18,6 +19,8 @@ services:
       - "127.0.0.1:9000:9000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       mailpit:
         condition: service_started

@@ -1,6 +1,6 @@
 # Production stack (US-120; plan R4, R6, R11-R14, R17, R18, Subdomains): the
-# production image koi-store:production on the data the old koi-prod stack
-# served before the cutover.
+# production image koi-store:production plus its own Redis, on the data the old
+# koi-prod stack served before the cutover.
 # Layered on compose.apps.yaml under project koi-production:
 #
 #   docker compose -p koi-production -f compose.apps.yaml -f compose.production.yaml \
@@ -42,9 +42,27 @@ services:
       retries: 30
       start_period: 10s
 
+  # Production's own Redis, never shared with staging (plan R13: nothing is
+  # published on the host). Reached on the compose default network as `redis`
+  # (REDIS_URL=redis://redis:6379).
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
   api:
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       default: {}
@@ -72,6 +90,9 @@ networks:
 # env-tooling-Q1 revised). Compose never creates or removes them; a missing one
 # stops `up` with an error instead of starting empty.
 volumes:
+  # Ours, project-prefixed (koi-production_redis_data): new infra, no old stack
+  # created it, so it is not external.
+  redis_data:
   pg_data:
     external: true
     name: koi-store_pg_data

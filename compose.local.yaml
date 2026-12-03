@@ -1,4 +1,4 @@
-# Local Postgres and Mailpit for host dev (plan R5, R13; US-114). Holds no
+# Local Postgres, Redis and Mailpit for host dev (plan R5, R13; US-114). Holds no
 # values: scripts/koi.ts passes them from the decrypted .env.local, and takes
 # the Postgres user, password and database from DATABASE_URL so each value has
 # one home (plan R10). `bun run koi dev | migrate | seed` start this project
@@ -47,6 +47,24 @@ services:
       retries: 30
       start_period: 10s
 
+  # Redis for sessions, event bus, workflow engine, caching and locking when
+  # REDIS_URL points here (plan R5: local services run in Docker). Published on
+  # the host because host dev runs
+  # the API outside compose; `dev --docker` reaches it as `redis` instead.
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
   # Catches all local mail. Inbox UI at http://127.0.0.1:<MAILPIT_UI_HOST_PORT>.
   mailpit:
     image: axllent/mailpit:v1.27.0
@@ -57,3 +75,4 @@ services:
 volumes:
   pg_data:
   pg_test_data:
+  redis_data:

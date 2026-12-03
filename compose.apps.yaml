@@ -37,6 +37,9 @@ services:
       ADMIN_CORS: ${ADMIN_CORS:?set in .env.<env>}
       VENDOR_CORS: ${VENDOR_CORS:?set in .env.<env>}
       AUTH_CORS: ${AUTH_CORS:?set in .env.<env>}
+      # Empty keeps Medusa's in-memory substitutes; staging/production set it to
+      # the compose service (redis://redis:6379), host dev to 127.0.0.1:6379.
+      REDIS_URL: ${REDIS_URL?set in .env.<env> (empty uses in-memory)}
       JWT_SECRET: ${JWT_SECRET:?set in .env.<env>}
       COOKIE_SECRET: ${COOKIE_SECRET:?set in .env.<env>}
       # Must match the key the data was encrypted with (plan R12).

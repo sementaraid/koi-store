@@ -120,18 +120,19 @@ function warnMailPort(values: Record<string, string>): void {
 }
 
 /**
- * Starts compose project koi-local and waits until Postgres is healthy.
- * Compose reads its ${VAR} values from the decrypted env passed here, never
- * from an env file on disk (`--env-file /dev/null` turns off its .env lookup).
+ * Starts compose project koi-local (Postgres, Redis, Mailpit) and waits until
+ * the healthchecked services are ready. Compose reads its ${VAR} values from
+ * the decrypted env passed here, never from an env file on disk
+ * (`--env-file /dev/null` turns off its .env lookup).
  */
 export async function startLocalServices(values: Record<string, string>): Promise<void> {
   const env = { ...process.env, ...values, ...postgresEnv(values) }
   warnMailPort(values)
-  p.log.step("Starting local Postgres and Mailpit (compose project koi-local)")
+  p.log.step("Starting local Postgres, Redis and Mailpit (compose project koi-local)")
   const code = await run(["docker", "compose", "-f", COMPOSE_FILE, "--env-file", "/dev/null", "up", "--detach", "--wait"], env)
   if (code !== 0) {
     fail(
-      `Local Postgres or Mailpit did not start (docker compose exited ${code}). See the output above, ` +
+      `Local Postgres, Redis or Mailpit did not start (docker compose exited ${code}). See the output above, ` +
         `and the containers' logs with: docker compose -p koi-local logs`,
     )
   }

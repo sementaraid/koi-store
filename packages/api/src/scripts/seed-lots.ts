@@ -31,6 +31,18 @@ const DEMO_LIVE_STREAM_URL = "https://www.youtube.com/live/abc123"
 const COUNTRY = "id"
 const CURRENCY = "idr"
 
+type LotKoiFields = {
+  variety: string
+  size_cm: number
+  age: string
+  sex: string
+  has_certificate: boolean
+  certificate_issuer: string | null
+  pond_origin: string
+  breeder_notes: string
+  video_url: string | null
+}
+
 type LotPlan = {
   suffix: string
   ob: number
@@ -38,6 +50,8 @@ type LotPlan = {
   photo: string
   /** Minutes from now; negative = already ended. */
   endsInMinutes: number
+  /** US-105 (D-081): the "Detail ikan" rows on /lelang/[id]. */
+  koi: LotKoiFields
   bids: { amount: number }[]
 }
 
@@ -50,6 +64,18 @@ const LOTS: LotPlan[] = [
     kb: 100_000,
     photo: `${COMMONS}/e/ee/Sandan_Kohaku.jpg`,
     endsInMinutes: 60 * 24 * 3,
+    koi: {
+      variety: "Kohaku",
+      size_cm: 48,
+      age: "Sansai (3 tahun)",
+      sex: "Betina",
+      has_certificate: false,
+      certificate_issuer: null,
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes:
+        "Shiroji bersih, beni tebal dan rata dari kepala sampai ekor.",
+      video_url: "https://youtube.com/shorts/aqz-KE-bpKQ",
+    },
     bids: [{ amount: 2_100_000 }, { amount: 2_300_000 }, { amount: 2_450_000 }],
   },
   {
@@ -58,6 +84,18 @@ const LOTS: LotPlan[] = [
     kb: 250_000,
     photo: `${COMMONS}/e/e3/4_year_old_Sanke.jpg`,
     endsInMinutes: 60 * 24 * 5,
+    koi: {
+      variety: "Sanke",
+      size_cm: 55,
+      age: "Yonsai (4 tahun)",
+      sex: "Betina",
+      has_certificate: true,
+      certificate_issuer: "ZNA",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes:
+        "Sumi rapi di punggung, pola tiga warna seimbang di kedua sisi.",
+      video_url: "https://youtu.be/aqz-KE-bpKQ",
+    },
     bids: [{ amount: 3_750_000 }, { amount: 4_000_000 }],
   },
   {
@@ -66,6 +104,17 @@ const LOTS: LotPlan[] = [
     kb: 50_000,
     photo: `${COMMONS}/5/5f/Showa.jpg`,
     endsInMinutes: 60 * 12,
+    koi: {
+      variety: "Showa",
+      size_cm: 40,
+      age: "Nisai (2 tahun)",
+      sex: "Jantan",
+      has_certificate: true,
+      certificate_issuer: "APKI",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Motoguro jelas di sirip dada, bodi ramping dan aktif.",
+      video_url: null,
+    },
     bids: [{ amount: 1_550_000 }],
   },
   {
@@ -74,6 +123,17 @@ const LOTS: LotPlan[] = [
     kb: 500_000,
     photo: `${COMMONS}/0/0f/Hi_Utsuri.JPG`,
     endsInMinutes: 60 * 24 * 7,
+    koi: {
+      variety: "Hi Utsuri",
+      size_cm: 62,
+      age: "Gosai+ (5 tahun atau lebih)",
+      sex: "Betina",
+      has_certificate: true,
+      certificate_issuer: "ZNA",
+      pond_origin: "Blitar, Jawa Timur",
+      breeder_notes: "Merah pekat menyeluruh dengan sisik hitam yang tegas.",
+      video_url: null,
+    },
     bids: [{ amount: 6_500_000 }],
   },
 ]
@@ -246,6 +306,7 @@ export default async function seedLots({ container }: { container: MedusaContain
         current_price: currentPrice,
         end_time: minutesFromNow(plan.endsInMinutes),
         status: "open" as const,
+        ...plan.koi,
       }
     })
   )
