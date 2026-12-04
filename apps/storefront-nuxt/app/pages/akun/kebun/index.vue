@@ -78,6 +78,7 @@ const subtitle = computed(() => {
           :seller
           :summary="summary.data.value ?? null"
           :summary-loading="summaryLoading"
+          @saved="farm.refresh()"
         />
 
         <div v-else-if="seller && status" class="mt-4 rounded-2xl border border-border p-4">

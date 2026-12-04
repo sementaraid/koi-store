@@ -7,6 +7,22 @@ const props = defineProps<{
   summaryLoading?: boolean
 }>()
 
+const emit = defineEmits<{ saved: [] }>()
+
+const bankEditOpen = ref(false)
+const bankSaved = ref(false)
+const canEditBank = computed(() => props.seller.status === 'open')
+
+const openBankEdit = () => {
+  bankSaved.value = false
+  bankEditOpen.value = true
+}
+
+const onBankSaved = () => {
+  bankSaved.value = true
+  emit('saved')
+}
+
 const YEAR = new Intl.DateTimeFormat('id-ID', { year: 'numeric', timeZone: 'Asia/Jakarta' })
 
 const meta = computed(() => props.seller.metadata ?? {})
@@ -39,6 +55,7 @@ const photos = computed(() =>
 )
 
 const bank = computed(() => props.seller.payment_details ?? null)
+const hasBank = computed(() => Boolean(bank.value?.bank_name || bank.value?.account_number || bank.value?.holder_name))
 
 const ratingValue = computed(() => {
   const value = props.summary
@@ -159,23 +176,43 @@ const soldNote = computed(() => {
       </section>
 
       <section class="rounded-2xl border border-border p-4 md:px-[22px]">
-        <h3 class="text-[16px] font-bold">Rekening pencairan</h3>
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-[16px] font-bold">Rekening pencairan</h3>
+          <button
+            v-if="canEditBank"
+            type="button"
+            class="inline-flex min-h-11 items-center rounded-full px-3 text-[13.5px] font-semibold text-primary hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            @click="openBankEdit"
+          >
+            Ubah rekening
+          </button>
+        </div>
 
-        <dl v-if="bank" class="mt-1">
+        <dl v-if="hasBank" class="mt-1">
           <div class="flex justify-between gap-4 border-t border-border py-2.5 text-[13.5px] first:border-0">
             <dt class="text-subtle-foreground">Bank</dt>
-            <dd class="text-right font-semibold">{{ bank.bank_name || 'Belum diisi' }}</dd>
+            <dd class="text-right font-semibold">{{ bank?.bank_name || 'Belum diisi' }}</dd>
           </div>
           <div class="flex justify-between gap-4 border-t border-border py-2.5 text-[13.5px]">
             <dt class="text-subtle-foreground">Nomor rekening</dt>
-            <dd class="text-right font-semibold tabular-nums">{{ bank.account_number || 'Belum diisi' }}</dd>
+            <dd class="text-right font-semibold tabular-nums">{{ bank?.account_number || 'Belum diisi' }}</dd>
           </div>
           <div class="flex justify-between gap-4 border-t border-border py-2.5 text-[13.5px]">
             <dt class="text-subtle-foreground">Atas nama</dt>
-            <dd class="text-right font-semibold">{{ bank.holder_name || 'Belum diisi' }}</dd>
+            <dd class="text-right font-semibold">{{ bank?.holder_name || 'Belum diisi' }}</dd>
           </div>
         </dl>
         <p v-else class="mt-2 text-[13.5px] text-subtle-foreground">Rekening pencairan belum diisi.</p>
+
+        <p
+          v-if="bankSaved"
+          role="status"
+          class="mt-3 rounded-xl bg-success-soft px-3 py-2 text-[13px] text-success"
+        >
+          Rekening pencairan diperbarui.
+        </p>
+
+        <MoleculesFarmBankDialog v-if="canEditBank" v-model:open="bankEditOpen" :seller @saved="onBankSaved" />
       </section>
     </div>
 

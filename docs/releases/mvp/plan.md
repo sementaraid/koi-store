@@ -235,7 +235,7 @@ Stay on Mercur as the backend and build every screen ourselves: Mercur's dashboa
 | App | Who uses it | Notes |
 | --- | --- | --- |
 | `packages/ui` | All apps | Shared components (buttons, tables, forms, cards) moved out of the storefront, so every app looks the same |
-| `apps/storefront-koi` | Customers and farmers | Auctions, lots, account and wallet. Includes the **Farmer area**: farm registration, auctions and lots, bids and winners, paid and shipped, claims, balance |
+| `apps/storefront-nuxt` (shipped) | Customers and farmers | Auctions, lots, account and wallet. Includes the **Farmer area**: farm registration, auctions and lots, bids and winners, paid and shipped, claims, balance. `apps/storefront-koi` is legacy and not shipped (D-085) |
 | `apps/admin-koi` (new) | Admin team | Separate app on its own subdomain, so admin code never reaches customers' browsers. Calls Mercur's admin API and custom routes through `@mercurjs/client` |
 
 Mercur's vendor dashboard (`apps/vendor`) is not used in the MVP.
@@ -274,6 +274,22 @@ Mercur's vendor dashboard (`apps/vendor`) is not used in the MVP.
 - Personal data is encrypted at rest and masked in API results and the frontend (D-039), except a person's own full values on their own record (D-045). Private data stays off public routes (D-017, D-040).
 - Every seller suspend and every ban needs a written reason (D-041).
 - Error messages the Koi apps show verbatim are Indonesian, written on the backend, rupiah in `id-ID` (D-055).
+
+### v5 account revamp (owner 2026-12-02, Nuxt target)
+
+`apps/storefront-nuxt` is the target for the v5 account revamp (D-082; plan in
+`~/koi-store/v5-revamp-akun/analysis/plan.md`, outside git). Two stories build
+there only (D-085); `apps/storefront-koi` is legacy and not shipped:
+- **US-123** lets an approved farmer view and change their own payout bank
+  account. It uses Mercur's existing `POST /vendor/sellers/:id/payment-details`,
+  so there is no backend work. The revamp plan's "bank account read-only" line is
+  superseded for the bank section by the owner's 2026-12-03 request. The change
+  saves directly, with no admin approval or cooling period (D-084).
+- **US-124** fixes `/akun/pengaturan` so the cards use their desktop width.
+  Layout only; form behaviour is unchanged.
+
+`apps/storefront-nuxt` is the shipped customer and farmer surface;
+`apps/storefront-koi` is legacy and not shipped (D-085, answers `mvp-Q76`).
 
 ## Path to beta
 
@@ -329,6 +345,7 @@ Full text and options: `stories.md`, Open questions.
 - [x] The admin raises a winner's non-payment from an overdue list. The farmer's report route is removed. D-026's second-bidder offer stays (D-079, `mvp-Q71`).
 - [x] Per-auction joins keep every lot of that auction until it closes. Per-lot applies to auctions approved after US-111 ships. No refund or extra charge (D-080, `mvp-Q72`).
 - [x] Koi field formats (D-081, `mvp-Q73`).
+- [x] A farmer changing the payout bank account: direct save, no admin approval or cooling period (D-084, `mvp-Q75`).
 
 **Auctions**
 
@@ -381,6 +398,7 @@ Full text and options: `stories.md`, Open questions.
 - [x] Registration phone is required and is the WhatsApp number (D-008, `mvp-Q1`).
 - [x] Platform bank account is an admin setting (D-009, `mvp-Q2`).
 - [x] Settings are stored in a settings table (D-010, `mvp-Q3`).
+- [x] `apps/storefront-nuxt` ships as the customer site and farmer area; `apps/storefront-koi` is legacy and not shipped (D-085, `mvp-Q76`). US-123 and US-124 build in Nuxt.
 
 **Operations**
 

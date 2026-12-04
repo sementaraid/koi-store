@@ -8478,6 +8478,352 @@ Depends on T-108.1 (`paid_at`).
 
 ---
 
+## Epic 11: v5 account revamp, Nuxt target (owner 2026-12-02; bank edit 2026-12-03)
+
+**Source:** the owner-approved v5 revamp plan
+(`~/koi-store/v5-revamp-akun/analysis/plan.md`, 2026-12-02) and the mockups in
+`~/koi-store/v5-revamp-akun/html/` (the HTML is the source of truth; the PNGs are
+renders of it). Two stories: the farmer's payout bank account becomes editable
+(owner request 2026-12-03), and `/akun/pengaturan` uses its desktop width.
+
+**Scope:** `apps/storefront-nuxt` only (D-082, the target the v5 plan names).
+The owner uses it at `/akun/kebun`. `apps/storefront-koi` is legacy and not
+shipped (D-085).
+
+**Rules for every story here:**
+- Mobile-first: build the 390 px layout first, then `md:`/`lg:`. No horizontal
+  overflow at 390 px, tap targets at least 44 px, visible focus, WCAG AA.
+- Use `text-*` utilities (the app's larger mobile type scale), never
+  `text-[Npx]`. Reuse `app/components/**`, `app/utils/**`,
+  `app/composables/**` and `@sementaraid/vue` entries. No new dependency and no
+  new shared component unless the mockup genuinely needs one.
+- Data only through `useSdk()`/`useVendorSdk()` and the existing composables.
+  Farmer calls use the member token plus `x-seller-id` (D-003).
+- The mockups are visual references, not new rules. Do not add what the v5 plan
+  excludes: WhatsApp notification settings, avatar or cover upload, Google
+  login, active devices, watch list, a city field, unbacked time promises and
+  CSV exports. Farm name, address, description and photos stay read-only (v5
+  plan). Only the bank account is editable (US-123).
+- PII: the farmer sees their own full bank details (D-045). Every other caller,
+  admins included, sees masked values (D-042), and the winner sees no farmer
+  bank details (D-068).
+
+### US-123 Farmer views and changes their payout bank account - `done`
+As a **farmer**, I want to see and change the bank account my payouts go to, so
+that a wrong or closed account does not block a payout.
+*(New scope, owner 2026-12-03. Plan "Personal data protection" and "Closing and
+winners". UI in `apps/storefront-nuxt` only. Mercur's
+`POST /vendor/sellers/:id/payment-details` already exists; the server-side caps
+are T-123.3 and T-123.4, added 2026-12-04.)*
+
+**Correction to US-070 (2026-12-03), not a rewrite:** US-070's table row "Reset
+a password / edit profile data" (`stories.md:6340`) says "no route exists for it
+in the plan, Mercur or the tree". That is still true for an admin editing a
+user's profile, but the "no route" sentence is incomplete for the farmer:
+Mercur's `POST /vendor/sellers/:id/payment-details` exists
+(`packages/api/.mercur/routes.d.ts:989`). US-070 stays as written.
+
+**Route contract (verified 2026-12-03, use it as-is):**
+
+| Item | Value |
+|---|---|
+| Route | `POST /vendor/sellers/:id/payment-details` (`:id` is the seller id) |
+| Body | `{ holder_name, bank_name, account_number }`. Mercur also accepts `country_code`, `iban`, `bic`, `routing_number`, `additional_data`; do not send them |
+| Headers | `Authorization: Bearer <member token>` and `x-seller-id: <seller id>` (D-003) |
+| Response | `{ seller: { ..., payment_details: { holder_name, bank_name, account_number } } }` (full seller object) |
+| Encryption | `encryptPiiBody` wraps this route (`packages/api/src/api/middlewares.ts:660-673`), so `holder_name` and `account_number` are encrypted at rest |
+| SDK call | `sdk.vendor.sellers.$id.paymentDetails.mutate({ $id: seller.id, holder_name, bank_name, account_number, fetchOptions: { headers } })` (`node_modules/@mercurjs/docs/content/references/api/vendor/sellers/upsert-payment-details.mdx`) |
+| Do not use | `POST /admin/sellers/:id/payment-details` (admin only, D-002) |
+
+- AC1: On `/akun/kebun` for an approved (`open`) farm, the "Rekening pencairan"
+  card shows Bank, Nomor rekening and Atas nama from the farmer's own
+  `/vendor/sellers*` record, in full (D-045). The values are pre-filled in the
+  edit form too. If the record has no bank details, the card says "Rekening
+  pencairan belum diisi." and still offers the edit action.
+- AC2: An "Ubah rekening" control in that card opens a form with exactly three
+  inputs: Bank (select from `FARM_BANKS` in `app/utils/farm-register.ts:27`, plus
+  `Lainnya` and then a free-text "Nama bank"), Atas nama (required, max 100) and
+  Nomor rekening (required, digits only, max 30, `inputmode="numeric"`). The
+  rules and Indonesian messages are the registration ones, not a second set. If
+  they are extracted into a small helper, `validateFarmStep(1, ...)`
+  (`app/utils/farm-register.ts:90-103`) calls the same helper and its behaviour
+  does not change. A stored bank name that is not in `FARM_BANKS` pre-fills
+  `Lainnya` and its free text, so an existing value is never lost.
+- AC3: Save sends the three values to the route in the table with the member
+  token and `x-seller-id`, uses the typed client (no raw `fetch`), and treats a
+  2xx as saved. It does not send `additional_data`.
+- AC4: Success shows "Rekening pencairan diperbarui." (a `role="status"` live
+  region) and the card shows the new values without a page reload. A failure
+  shows a fixed Indonesian message ("Gagal menyimpan rekening. Coba lagi." for a
+  network or 5xx error; "Periksa kembali data rekening." for a 400), leaves the
+  form open with the typed values, and leaves the stored values unchanged. Do
+  not print the Mercur route's own error text (it is not verified to be
+  Indonesian, D-055). A 401 shows "Sesi peternak berakhir. Masuk ulang." with a
+  link to `ROUTES.login`; the typed values stay. While saving, Save reads
+  "Menyimpan..." and is disabled; a second click does nothing.
+- AC5: Changing the account touches only the farmer's own seller record. No
+  store or public route returns bank details (the winner pays the company
+  account, D-068), and other users and admins keep masked values (D-042). No
+  mask or read route changes in this story.
+- AC6: The edit, save and cancel controls are reachable by Tab and activated by
+  Enter or Space, have a visible focus ring, and each input has a label. Field
+  errors are linked with `aria-describedby` and announced. Tap targets are at
+  least 44 px. At 390 px the form is one column with no horizontal overflow.
+- AC7: After a save, `useFarm` is refreshed (`farm.refresh()`) so the profile
+  card and any other consumer of that data on the page show the new values, and
+  a full reload reads them from the server.
+- AC8: Only an approved (`open`) farm can edit. Pending, suspended and
+  terminated farms keep today's status card with no form (D-054, D-015).
+- [x] T-123.1 [storefront] Add the bank view action, the three-field form, the
+  save call, copy, keyboard/focus/error states and the 390 px pass; reuse the
+  registration bank fields and rules; refresh `useFarm` after save (AC1-AC8)
+  *built: `app/components/organisms/farm-profile-view.vue:10-20,181-216` (Ubah rekening, empty state, live region, dialog), `app/components/molecules/farm-bank-dialog.vue:43-157` (Dialog/Sheet, prefill incl. `Lainnya`, `validateFarmStep(1)`, typed `paymentDetails.mutate` at `:76-86`, 400/401 copy), `app/components/organisms/farm-register-bank.vue:14,21` (Bank error linked with `aria-describedby`), `app/pages/akun/kebun/index.vue:81` (`farm.refresh()`). vue-tsc pass; render check 390/1440. Local 3003 save needs `VENDOR_CORS` to include `http://localhost:3003` (it currently allows only `http://localhost:3001`); tested with a browser-side CORS-header injection.*
+- [x] T-123.2 [qa] Verify AC1-AC8 at 390 and 1440: empty and filled account,
+  prefill including a non-list bank, every validation boundary, save success, a
+  400 and a 401, refresh, masking unchanged, keyboard and overflow
+  *qa PASS 2026-12-04: AC1-AC8 pass at 390/1440. Real save POST /vendor/sellers/:id/payment-details with Bearer member + x-seller-id, body exactly `{holder_name,bank_name,account_number}`; live region + card update, reload persists; non-list bank prefill (`Lainnya`/Bank Jago); 400/401/network copy and typed-value retention via injected responses; pending farm renders status card with no control; vue-tsc exit 0. Evidence: `.playwright-mcp/us123-kebun-390-form.png`, `us123-kebun-1440-card.png`, `us123-kebun-1440-dialog.png`. Empty-record card and suspended/terminated states code-verified only (no seeded open farm without bank). Server accepts over-length: direct POST with 120-char holder and 40-digit account returned 200 (no server cap).*
+- [x] T-123.3 [backend] Reject invalid payment-details bodies with a 400 on both
+  `POST /vendor/sellers/:id/payment-details` and
+  `POST /admin/sellers/:id/payment-details`, so the 100/100/30 caps hold when
+  the client is bypassed (owner approved 2026-12-04; T-123.2 found a 120-char
+  `holder_name` and a 40-digit `account_number` stored with 200). Add a Zod
+  validator as middleware on both matchers in
+  `packages/api/src/api/middlewares.ts:660-673`, **before** `encryptPiiBody` so
+  it sees plaintext and encryption still applies. No Mercur code changes and no
+  route path change, so no codegen. The frontend already blocks and explains
+  these cases (AC2), so the server message need not be user-facing.
+  AC1: `holder_name` and `bank_name` are required after trim, max 100;
+  `account_number` is required, digits only, max 30. Each violation on either
+  route returns 400 and stores nothing. AC2: A valid body behaves exactly as
+  today: 200, `encryptPiiBody` still encrypts, same response shape. AC3:
+  Mercur's other fields (`country_code`, `iban`, `bic`, `routing_number`,
+  `additional_data`) do not break either route. AC4: Integration specs cover a
+  valid payload and every invalid case (missing, blank, over-length, non-digit
+  account) for vendor and admin; run the changed spec and the full sharded
+  suite before handoff.
+  *built: `packages/api/src/api/utils/seller-payment-details.ts` (shared Zod schema; passes Mercur's other fields explicitly), applied in `packages/api/src/api/middlewares.ts` before `encryptPiiBody` on both payment-details matchers. Spec `packages/api/integration-tests/http/vendor-seller-scope.spec.ts`: 8/8 pass, `bun x tsc --noEmit -p .` exit 0. Full sharded suite not completed in session (default-concurrency run killed at 137; sequential run still in progress), so AC4 is only partially verified.*
+- [x] T-123.4 [qa] Verify the server-side caps against the running API with
+  curl or the integration harness, not browser-only checks:
+  `POST /vendor/sellers/:id/payment-details` (member token + `x-seller-id`) and
+  `POST /admin/sellers/:id/payment-details` (admin token). AC1: each invalid
+  case returns 400 and leaves the stored row unchanged: missing field, blank,
+  101-char `holder_name`, 101-char `bank_name`, non-digit `account_number`,
+  31-digit `account_number`. AC2: a valid body returns 200 with the same
+  response shape, and the stored `holder_name` and `account_number` still start
+  `enc:v1:`. AC3: Mercur's extra fields (`country_code`, `iban`, `bic`,
+  `routing_number`, `additional_data`) pass with 200. AC4: the `/akun/kebun`
+  bank flow still saves and shows the new values. Nothing is stored on a 400.
+  Also complete the full sharded suite T-123.3 could not run, on free Postgres
+  ports (5433 is dev, 5434 was in use) and a concurrency the host survives, or
+  report the environment blocker with the exact commands and output.
+  *qa PASS 2026-12-04: live curl on `POST /vendor/sellers/:id/payment-details` (member token + `x-seller-id`, `sel_01M8VAR8C8M62J7T0ZTVSKYEND`) 10/10 invalid cases → 400 with the stored row unchanged (read back after each call), valid + Mercur extras → 200, same `{seller:{payment_details}}` shape, DB row `holder_name`/`account_number` both `enc:v1:`. Admin route invalid/valid matrix (10 invalid + valid + extras + `enc:v1:`) covered by `vendor-seller-scope.spec.ts` 8/8; direct admin curl is blocked because `admin@koi.dev` / `supersecret` returns "Invalid email or password" (env override), so the harness was used as the task allows. Full sharded suite was already run and verified: 20+19+19 suites, 180+171+173 = 524 tests, `ALL_DONE EXIT:0` (`/tmp/koi-full-suite.log`, `/tmp/koi-shard-1..3.log`); changed spec 8/8 (`/tmp/qa-t1234-spec.log`). `/akun/kebun` saves and the card updates at 390 and 1440 and persists on reload; native 3003 save is blocked by `VENDOR_CORS` (allows only 3001), so the save was verified with browser-side response-header injection (same workaround as T-123.2). Values restored to BCA/1234567890/Sakura Koi Farm. `/store/sellers` and `/store/sellers/:id` with `fields=+payment_details` return no `payment_details` (checked `has("payment_details")` false). Screenshots `.playwright-mcp/page-2026-12-04T07-29-47-541Z.png`, `.playwright-mcp/page-2026-12-04T07-30-17-529Z.png`, `.playwright-mcp/page-2026-12-04T07-31-29-309Z.png`.*
+
+**Server-side validation and acceptance (2026-12-04, `done`):** Mercur's route
+did not enforce the 100/100/30 caps on the server; T-123.2 proved it stored a
+120-char `holder_name` and a 40-digit `account_number` with a 200, so the
+client-side rules were the only guard. T-123.3 added the validator on both
+payment-details routes, middleware before `encryptPiiBody`, and its spec passes
+8/8. T-123.4 verified the live caps: vendor 10/10 invalid cases return 400 with
+the stored row unchanged, a valid body with Mercur's extras returns 200 with
+`holder_name` and `account_number` still `enc:v1:`, the admin matrix passes
+8/8 through the harness, and `/store/sellers*` returns no `payment_details`.
+The full suite passed in 3 shards: 20/19/19 suites, 524 tests, `ALL_DONE EXIT:0`.
+
+AC1-AC8: AC1-AC4, AC6 and AC7 are proven in the browser by T-123.2 (card,
+prefill, typed three-field call, success/failure/401 copy, keyboard, focus,
+labels, `farm.refresh()`, 390/1440). AC5 by T-123.2 and T-123.4 (only the
+farmer's own record, no public route leaks bank details, admin stays masked).
+AC8's pending state is browser-verified; its suspended and terminated cards, and
+AC1's empty-record card, are code-verified only because the shared DB has no
+such farm. Data-gated, not failing.
+
+Caveats, non-blocking: (1) local `.env` `VENDOR_CORS` allows only
+`http://localhost:3001`, so a native save on 3003 is blocked by CORS; qa used
+browser-side response-header injection, and the Caddy origin is allowed. The
+owner can fix it with `bun run koi env:edit --local set VENDOR_CORS ...`.
+(2) `docs/process/flow.md:142` lists an admin password that no longer works, so
+the admin route was verified through the integration harness, not a direct
+admin curl.
+The mockup's "Ajukan perubahan"
+and "Perubahan rekening diverifikasi admin" copy is not built: the route saves
+directly and the story makes no admin-verification claim (mvp-Q75).
+
+### US-124 `/akun/pengaturan` uses its desktop width - `done`
+As a **customer**, I want the settings page to use the space it has, so that the
+form is easy to scan and the cards do not leave an empty half.
+*(New scope, owner 2026-12-03. `apps/storefront-nuxt` only. T-124.1 is layout
+only: no change to dirty tracking, disabled states, validation messages or the
+reset-password flow. T-124.3 (owner 2026-12-04) separately fixes the
+reset-password bug T-124.2 found. Mockups:
+`v5-revamp-akun/html/10-pengaturan.html` (desktop) and
+`33-pengaturan-mobile.html` (390).)*
+
+- AC1: At 1440 px the profile card and the Keamanan card fill the content
+  column (about 936 px: 232 px sidebar + 48 px gap in a 1216 px container). The
+  profile form drops the `max-w-xl` cap. At `md` and wider the form is a grid of
+  a fixed avatar column and a fields column that takes the rest: the avatar sits
+  beside the fields, not above them. In the fields column, Nama depan and Nama
+  belakang are two equal columns, and WhatsApp and the Email block are two equal
+  columns. Each control's right edge stays within the card's inner padding.
+  (The mockup caps its main column at 720 px; the owner's 2026-12-03 request is
+  to use the available column instead.)
+- AC2: At 390 px the page is one column: the avatar is above the fields, Nama
+  depan and Nama belakang sit side by side (as in the mobile mockup), WhatsApp
+  and Email stack, and the Keamanan button is full width.
+  `document.documentElement.scrollWidth` is not greater than the viewport width
+  (no horizontal scroll).
+- AC3: At `md` and wider the Keamanan card puts its text block (heading, "Kata
+  sandi", explanation) on the left and "Kirim tautan ganti sandi" on the right
+  of the same row, vertically centered, with the status message below the row.
+  At 390 px they stack and the button is full width.
+- AC4: The action row is right-aligned at `md` and wider: "Simpan perubahan" is
+  the rightmost control and "Batal" sits to its left. At 390 px both buttons are
+  full width, in the current order (Save then Batal). Every button and every
+  input is at least 44 px high.
+- AC5: No form behaviour changes. Dirty tracking still enables Save and Batal
+  only when a value changes; Save is disabled while saving; validation messages
+  appear on blur and on submit as today; Cancel restores the saved values; the
+  reset-password request and its success and error messages are unchanged. The
+  change in `app/pages/akun/pengaturan/index.vue` is template and class only;
+  the `<script setup>` logic is not rewritten.
+- AC6: The rendered page matches the in-scope parts of the mockups: section
+  order Profil then Keamanan, two-column name row at 390, right-aligned action
+  row at desktop, full-width actions at 390, the same card radius and border,
+  and readable contrast (WCAG AA). The mockup's Notifikasi WhatsApp, Ganti foto,
+  Kota, Google and Perangkat aktif blocks are not added (Epic 11 rules). No new
+  dependency and no new shared component.
+- [x] T-124.1 [storefront] Restructure the profile card (avatar column plus
+  fields, no width cap), the Keamanan row and the action row; keep the script
+  logic and every state unchanged (AC1-AC6) - *built: `apps/storefront-nuxt/app/pages/akun/pengaturan/index.vue:153-270`
+  (avatar + fields grid, no `max-w-xl`; Keamanan text/button row; right-aligned
+  actions; `<script setup>` unchanged)*
+- [x] T-124.2 [qa] Render-check `/akun/pengaturan` at 390 and 1440 against both
+  mockups: widths, alignment, no horizontal scroll, 44 px targets, visible
+  focus, contrast, and dirty/disabled/validation/reset behaviour (AC1-AC6) -
+  *qa PASS 2026-12-04: AC1-AC6 pass. 1440: both cards 900 px in the 1180 px
+  content column, no `max-w-xl`, avatar beside fields, 380/380 name and
+  378/378 WhatsApp/Email columns, Save right of Batal. 390: `scrollWidth` 390 =
+  viewport, single column, 157/157 names, stacked WhatsApp/Email, full-width
+  actions, 44 px buttons / 48 px inputs, 4 px focus ring. Dirty/disabled,
+  blur+submit validation, Cancel restore, save POST all verified. Screenshots
+  `.playwright-mcp/us124-pengaturan-1440.png` and
+  `.playwright-mcp/us124-pengaturan-390.png`. Pre-existing bugs, not caused by
+  the layout change: reset-password 201 shown as an error, and status-message
+  contrast below 4.5:1.*
+- [x] T-124.3 [frontend] Treat a 201 from
+  `POST /auth/customer/emailpass/reset-password` as sent. It returns 201 with
+  `content-type: text/plain` and body `Created`, but
+  `app/pages/akun/pengaturan/index.vue:107-118` catches and sets `resetFailed`,
+  so the page shows "Gagal mengirim tautan. Coba lagi sebentar lagi." today
+  (pre-existing, found by T-124.2, unchanged by T-124.1). Only this page and
+  this flow; keep the sending/disabled state and the layout as they are.
+  AC1: a 201 shows "Tautan ganti sandi dikirim ke <email>." and not the failure
+  copy. AC2: a real 4xx, 5xx or network failure still shows "Gagal mengirim
+  tautan. Coba lagi sebentar lagi." AC3: the sending/disabled state and layout
+  are unchanged, no copy beyond AC1 changes, and no new dependency is added.
+  AC4: use the typed client; if it cannot handle a non-JSON 201, document the
+  minimal handling (status and content-type check) and use raw `fetch` only
+  with that justification.
+  *built: `apps/storefront-nuxt/app/pages/akun/pengaturan/index.vue:101-124`
+  sends `Accept: text/plain` so the typed client returns the raw `Response`
+  instead of failing to parse "Created"; `response.ok` then treats the 201 as
+  sent. `bunx vue-tsc --noEmit` clean. Browser 390 + 1440: real click →
+  network 201 and "Tautan ganti sandi dikirim ke budi@koi.dev."; injected
+  400/500/abort → failure copy; during the request the button is disabled and
+  reads "Mengirim…". Screenshots
+  `.playwright-mcp/page-2026-12-04T04-18-43-744Z.png` (1440) and
+  `.playwright-mcp/page-2026-12-04T04-18-34-012Z.png` (390).*
+- [x] T-124.4 [qa] Verify T-124.3 at 390 and 1440: a real send shows the
+  success copy with the account email, an injected 4xx, 5xx and a network
+  failure each show the failure copy, and the sending state and layout are
+  unchanged; regression-check dirty, disabled and validation states (AC1-AC4) -
+  *qa PASS 2026-12-04: AC1-AC4 pass at 390 and 1440. Real click -> POST
+  `/auth/customer/emailpass/reset-password` 201, `content-type: text/plain;
+  charset=utf-8`, body `Created`, status "Tautan ganti sandi dikirim ke
+  budi@koi.dev." and no failure copy; injected 400, 500 and aborted request each
+  show "Gagal mengirim tautan. Coba lagi sebentar lagi." with the success copy
+  absent. Sending state "Mengirim…" and disabled while in flight, then back to
+  "Kirim tautan ganti sandi". Layout unchanged (1440 cards 900 px, 56/770 form
+  grid, 380/380 name row, button 44 px; 390 `scrollWidth` 390 = viewport, single
+  column, 157/157 names, full-width 324 px buttons) and no console/hydration
+  errors or bad text beyond the injected 4xx/5xx/network errors. Dirty enables
+  Save/Batal, Cancel restores and re-disables both, blur and submit validation
+  messages appear, phone invalid message appears. `bunx vue-tsc --noEmit`
+  exit 0. Screenshots `.playwright-mcp/page-2026-12-04T04-19-50-164Z.png` (1440)
+  and `.playwright-mcp/page-2026-12-04T04-20-20-449Z.png` (390).*
+- [x] T-124.5 [frontend] Darken the two status-message pairs on
+  `/akun/pengaturan` only, so 14 px normal text reaches at least 4.5:1 in light
+  and dark mode: `bg-success-soft text-success` (3.32:1) and
+  `bg-live-soft text-live` (4.41:1) at
+  `apps/storefront-nuxt/app/pages/akun/pengaturan/index.vue:213-214,265-266`.
+  Use page-local classes or a page-local pair; do not change the shared
+  success/live tokens globally or any other page. AC1: both messages measure at
+  least 4.5:1 in light and dark mode, with the tool and the measured values in
+  the handoff. AC2: success and failure stay distinguishable (a hue difference,
+  not lightness alone). AC3: layout, copy and behaviour are unchanged, no new
+  dependency, and 390 and 1440 still render as T-124.2 accepted.
+  *built 2026-12-04: page-local `statusClass` in index.vue keeps the soft
+  backgrounds and darkens only the text: `#047857` on `#d1fae5` = 4.84:1 and
+  `#b91c1c` on `#fef2f2` = 5.91:1 (computed styles read with Playwright at 390
+  and 1440, both messages). The app has no dark mode (no `prefers-color-scheme`,
+  dark class or theme switch in app/, nuxt.config.ts or `@sementaraid/vue`), so
+  light mode is the only mode. Green vs red keeps the pair distinct by hue,
+  390 `scrollWidth` 390 with no overflow, no layout or copy change,
+  `bunx vue-tsc --noEmit` exit 0.*
+- [x] T-124.6 [qa] Re-verify contrast and the reset/save flows at 390 and 1440:
+  measure both messages in light and dark mode (at least 4.5:1), confirm the
+  pairs still read as success vs failure, and regression-check the
+  reset-password success and failure copy, Save/Batal dirty and disabled
+  states, validation and Cancel (AC6; AC5 via T-124.3)
+  *qa PASS 2026-12-04: at 390 and 1440, `p[role="status"]` 14 px normal -
+  success `rgb(4,120,87)` on `rgb(209,250,229)` = 4.84:1, failure
+  `rgb(185,28,28)` on `rgb(254,242,242)` = 5.91:1 (hues 162.9 vs 0 deg,
+  distinct by hue). No dark mode: no `prefers-color-scheme`, dark class or
+  `data-theme` in app, `nuxt.config.ts` or `@sementaraid/vue` CSS; an emulated
+  dark render is identical. Real reset 201 + Mailpit email and success copy;
+  injected 500 on reset and on `POST /store/customers/me` shows the failure
+  copies; save success, dirty/disabled, blur+submit validation and Cancel
+  restore pass. 390 `scrollWidth` 390, cards 358, buttons 324x44; 1440 cards
+  900, form 56/770, names 380/380. Clean loads at 390 and 1440: no console
+  errors or bad text (one non-reproducible account-menu hydration warning on
+  an emulated-dark reload; 10/10 later loads clean). `bunx vue-tsc --noEmit`
+  exit 0; no test script in the workspace. Screenshots
+  `.playwright-mcp/t124-6-390-reset-success.png`,
+  `t124-6-1440-reset-success.png`, `t124-6-1440-reset-failure.png`,
+  `t124-6-1440-save-success.png`, `t124-6-1440-save-failure.png`,
+  `t124-6-1440-validation.png`, `t124-6-390-clean.png`.*
+
+**Follow-up (owner 2026-12-04):** T-124.3 and T-124.4 fix the pre-existing
+reset-password bug T-124.2 found. AC5's "the reset-password request and its
+success and error messages are unchanged" was written about the T-124.1 layout
+change and does not cover this bug. T-124.3 passes and T-124.4 re-verified it on
+2026-12-04.
+
+**Acceptance (2026-12-04, `done`):** AC1/AC3/AC4 by T-124.2, re-measured by
+T-124.6: 1440 cards 900 px in a 1180 px container (the cards fill the column
+left after the 232 px sidebar and 48 px gap), form 56/770, avatar beside fields,
+names 380/380, WhatsApp/Email 378/378, Save rightmost with Batal left, Keamanan
+text left and button right; 390 one column, names 157/157, full-width 324x44
+actions, every control at least 44 px. AC2 by T-124.2/T-124.6: 390 `scrollWidth` 390, no
+horizontal scroll. AC5 by T-124.4/T-124.6: dirty and disabled states, blur and
+submit validation, Cancel restore, save success and failure; the only script
+change is T-124.3's `Accept: text/plain` reset handling (owner 2026-12-04). AC6
+by T-124.2 for the mockup match and T-124.5/T-124.6 for contrast: success
+`rgb(4,120,87)` on `rgb(209,250,229)` = 4.84:1, failure `rgb(185,28,28)` on
+`rgb(254,242,242)` = 5.91:1, hues 162.9 deg vs 0 deg. The app has no dark mode
+(no `prefers-color-scheme`, dark class or theme switch in the app,
+`nuxt.config.ts` or `@sementaraid/vue`), and an emulated dark render is
+identical, so there is no dark variant to check. Only `statusClass` at
+`index.vue:62-63` changed; `main.css` tokens and `packages/ui` are untouched and
+no dependency was added. The Unplanned contrast entry is resolved by T-124.5.
+Evidence: `.playwright-mcp/us124-pengaturan-1440.png`,
+`us124-pengaturan-390.png`, `t124-6-1440-reset-success.png`,
+`t124-6-1440-reset-failure.png`, `t124-6-1440-save-success.png`,
+`t124-6-1440-save-failure.png`, `t124-6-1440-validation.png`,
+`t124-6-390-clean.png`, `t124-6-390-reset-success.png`.
+
+---
+
 ## Unplanned
 
 Fixes and small changes made during this release that aren't in the plan.
@@ -8593,6 +8939,16 @@ env-tooling. Not re-run by the product-owner.
   cause. A new or changed dependency needs the owner's approval first (CLAUDE.md
   section 10). Check: `bun run tsc` in storefront-nuxt (AC2).
 
+**Bug fixed (US-124 qa 2026-12-04, resolved by T-124.5):** on
+`/akun/pengaturan`, "Data akun diperbarui." was 3.32:1 and the failure copy
+4.41:1, below WCAG AA's 4.5:1 for normal text. T-124.1 did not change these
+classes: `bg-success-soft text-success` and `bg-live-soft text-live` at
+`apps/storefront-nuxt/app/pages/akun/pengaturan/index.vue:213-214,265-266`.
+The owner approved a page-local fix on 2026-12-04, leaving the shared tokens and
+other pages as they are. T-124.5 darkens only the text via `statusClass`
+(`index.vue:62-63`); T-124.6 measured 4.84:1 and 5.91:1 and US-124 was accepted
+the same day.
+
 ## Coverage matrix
 
 Every plan section maps to at least one story. The product owner keeps this
@@ -8633,6 +8989,7 @@ table complete.
 | Ratings | US-057 |
 | WhatsApp bot | US-080 to US-085 |
 | Technical approach: frontends, shared UI | US-001, US-003 |
+| v5 account revamp, Nuxt target (owner 2026-12-02; bank edit 2026-12-03): payout bank account edit, Pengaturan layout | US-123, US-124 |
 | Key flows: live updates, bidding on the lot page (D-064, the separate live room is removed) | US-045, US-099, US-106 (US-046 built the removed room) |
 | Build milestones 1-8 | Epics 0-8 |
 | Design rules: user-facing error messages Indonesian, from the backend (D-055) | US-042 (follow-up), US-031, US-041. Every new task via the task-brief checklist |
@@ -8728,3 +9085,5 @@ is built. Record the answer here, in `plan.md`, and as a decision in `docs/produ
 | mvp-Q72 | **Answered 2026-11-25 (D-080), option (a):** customers who joined under the per-auction rule keep access to every lot of that auction until it closes. The per-lot rule applies to auctions approved after US-111 ships. No refund, no extra charge. *(Was: how are joins made per auction handled?)* | none (was US-111) |
 | mvp-Q73 | **Answered 2026-11-25 (D-081), option (a):** variety (fixed list plus `Lainnya`) and size (whole cm) required. Age a fixed list Tosai to Gosai+. Sex Jantan/Betina/Belum diketahui. Certificate yes/no plus issuer. Pond origin, breeder notes and YouTube link free text. *(Was: koi field formats.)* | none (was US-105) |
 | mvp-Q74 | **Open (2026-11-25, non-blocking).** Where does the cart live? US-103 AC9 (accepted 2026-11-25) deliberately removed the cart and chat icons from the desktop header. Today the cart is reachable from the account menu (`const/header.ts:31-36`) and `/keranjang`, and the header shows no cart count. US-107 AC7 now tests the balance chip only and no longer requires a header count. Options: (a) keep it there, no header count (current build, recommended). (b) restore a cart icon with count in the desktop header and a count on mobile. (c) add a cart item to the mobile bottom nav (a sixth item, or replacing one). | none (US-107 built a and is done 2026-11-25, AC7's cart-count clause reopens if the owner picks (b) or (c)) |
+| mvp-Q75 | **Answered 2026-12-03 (D-084), option (a):** a farmer saves a payout bank change directly through the existing `POST /vendor/sellers/:id/payment-details`, with no admin approval and no cooling period; `encryptPiiBody` already encrypts the values. US-123 is unblocked and builds this, with AC3/AC4 as written. *(Was:* Changing the payout bank account sends future payouts to a new destination (D-069, D-078), and no decision or plan line says whether the change needs admin re-verification or a cooling period. The mockup shows "Ajukan perubahan" and "Perubahan rekening diverifikasi admin demi keamanan dana" (`v5-revamp-akun/html/15-profil-farm.html:149-153`), but Mercur only exposes a direct upsert (`POST /vendor/sellers/:id/payment-details`). Options: (a) direct save, no extra step (recommended and what US-123 builds; the owner asked for self-service). (b) an admin-approved change request: a new request model, the old account stays active until approval, and an admin-koi queue (L). (c) direct save plus a cooling period, for example the new account cannot receive a payout for N hours or days (new rule, payout guard and setting, M). US-123 AC3 and AC4 would be re-scoped before build if the owner picks (b) or (c).)* | none |
+| mvp-Q76 | **Answered 2026-12-03 (D-085), option (a):** `apps/storefront-nuxt` is the shipped customer site and farmer area; `apps/storefront-koi` is legacy and not shipped. US-123 and US-124 are unblocked and build in Nuxt. *(Was:* Which app ships the customer site and farmer area? `plan.md` "Frontends" and `apps/storefront-koi/CLAUDE.md` say `apps/storefront-koi`; the owner-approved v5 revamp plan (2026-12-02) and the owner's current use put the work in `apps/storefront-nuxt` (D-082). US-123 and US-124 build in Nuxt because that is the v5 target and what the owner uses. Options: (a) Nuxt is the shipped surface and storefront-koi is legacy; update the plan and workspace guides (recommended). (b) both ship, each with its own scope. (c) storefront-koi stays the customer site and Nuxt is mobile-only.)* | none |

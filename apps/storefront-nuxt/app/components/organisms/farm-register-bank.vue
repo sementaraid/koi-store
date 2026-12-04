@@ -12,13 +12,14 @@ const form = defineModel<FarmRegisterInput>({ required: true })
           id="farm-bank"
           v-model="form.bankName"
           :aria-invalid="errors.bankName ? true : undefined"
+          :aria-describedby="errors.bankName ? 'farm-bank-error' : undefined"
           class="h-[50px] rounded-xl border bg-background px-3 text-[15px] outline-none focus:border-primary focus:shadow-[0_0_0_4px_var(--brand-soft)]"
           :class="errors.bankName ? 'border-live' : 'border-border'"
         >
           <option value="" disabled>Pilih bank</option>
           <option v-for="bank in FARM_BANKS" :key="bank" :value="bank">{{ bank }}</option>
         </select>
-        <p v-if="errors.bankName" class="text-[12.5px] text-live">{{ errors.bankName }}</p>
+        <p v-if="errors.bankName" id="farm-bank-error" class="text-[12.5px] text-live">{{ errors.bankName }}</p>
       </div>
       <MoleculesFormField
         id="farm-account"

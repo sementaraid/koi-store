@@ -74,6 +74,7 @@ import {
   copyCustomerPhoneToSeller,
   FarmRegistrationAdditionalData,
 } from "./utils/farm-registration"
+import { SellerPaymentDetailsBody } from "./utils/seller-payment-details"
 import {
   CLAIM_VIDEO_MAX_BYTES,
   CLAIM_VIDEO_MIME_TYPES,
@@ -659,7 +660,10 @@ export default defineMiddlewares({
     {
       method: ["POST"],
       matcher: "/vendor/sellers/:id/payment-details",
-      middlewares: [encryptPiiBody],
+      middlewares: [
+        validateAndTransformBody(SellerPaymentDetailsBody),
+        encryptPiiBody,
+      ],
     },
     {
       method: ["POST"],
@@ -674,7 +678,10 @@ export default defineMiddlewares({
     {
       method: ["POST"],
       matcher: "/admin/sellers/:id/payment-details",
-      middlewares: [encryptPiiBody],
+      middlewares: [
+        validateAndTransformBody(SellerPaymentDetailsBody),
+        encryptPiiBody,
+      ],
     },
     {
       method: ["POST"],

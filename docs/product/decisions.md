@@ -83,6 +83,8 @@ The product-owner agent drafts entries. The owner approves them.
 | D-073 | 2026-11-25 | Brand is "Koi Auction House" everywhere. The top-up page says the check takes "biasanya kurang dari 60 menit" (answers `mvp-Q60`, `mvp-Q61`) | In force (owner answers relayed 2026-11-25, wording pending owner sign-off) |
 | D-082 | 2026-11-30 | `apps/storefront-nuxt` (Nuxt + Capacitor boilerplate) uses `@sementaraid/vue`. D-005 still governs the React Koi apps | In force |
 | D-083 | 2026-12-02 | One entry point (`scripts/koi.ts`) for environments. dotenvx-encrypted env files. Docker files hold no values | In force. Partly replaces CLAUDE.md section 5 and section 11 when `env-tooling` ships |
+| D-084 | 2026-12-03 | A farmer changes their payout bank account with a direct save through `POST /vendor/sellers/:id/payment-details`. No admin approval, no cooling period (answers `mvp-Q75`) | In force |
+| D-085 | 2026-12-03 | `apps/storefront-nuxt` is the shipped customer site and farmer area. `apps/storefront-koi` is legacy and not shipped (answers `mvp-Q76`) | In force |
 
 ---
 
@@ -1218,3 +1220,29 @@ One script with one matrix and encrypted, committed env files gives one place
 to look and lets a release be rehearsed on a copy of production
 (`docs/releases/mvp/plan.md`, Path to beta).
 **Source:** Owner, in session (2026-12-02).
+
+### D-084: A farmer saves a payout bank change directly
+**Status: In force (2026-12-03).**
+**Decision:** a farmer changes their own payout bank account through Mercur's
+existing `POST /vendor/sellers/:id/payment-details`. The save is direct: no
+admin approval and no cooling period. `encryptPiiBody` already wraps the route
+(`packages/api/src/api/middlewares.ts:660-673`), so `holder_name` and
+`account_number` are encrypted at rest. US-123 builds this. The direct-save
+choice is revisitable if fraud appears; a later decision would supersede this
+one, and a cooling period or approval step would be a new story.
+**Reason:** the owner asked for self-service, and the route already exists, so
+no backend work is needed. The mockup's "Ajukan perubahan" and
+admin-verification copy is not built.
+**Source:** Owner, answer to `mvp-Q75` (2026-12-03), option (a).
+
+### D-085: `apps/storefront-nuxt` is the shipped customer site and farmer area
+**Status: In force (2026-12-03).**
+**Decision:** `apps/storefront-nuxt` (Nuxt 4 + Capacitor, D-082) is the customer
+site and farmer area that ships. `apps/storefront-koi` is legacy and is not
+shipped. This resolves the conflict between `plan.md` "Frontends", which named
+`apps/storefront-koi`, and the owner-approved v5 account revamp target
+(`plan.md`, "v5 account revamp"), which builds in Nuxt. US-123 and US-124 build
+in Nuxt.
+**Reason:** the owner approved this explicitly on 2026-12-03. The v5 revamp and
+current use are already in Nuxt.
+**Source:** Owner, answer to `mvp-Q76` (2026-12-03), option (a).
